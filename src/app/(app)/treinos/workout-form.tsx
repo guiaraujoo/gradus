@@ -22,7 +22,7 @@ export function WorkoutForm({ action, defaultValues, submitLabel }: WorkoutFormP
         label="Nome do treino"
         name="name"
         placeholder="Ex.: Treino A — Peito e tríceps"
-        defaultValue={defaultValues?.name}
+        defaultValue={state.values?.name ?? defaultValues?.name}
         maxLength={80}
         errors={state.fieldErrors?.name}
         autoFocus={!defaultValues}
@@ -36,7 +36,7 @@ export function WorkoutForm({ action, defaultValues, submitLabel }: WorkoutFormP
           id="description"
           name="description"
           placeholder="Ex.: Segunda e quinta. Foco em força."
-          defaultValue={defaultValues?.description ?? ""}
+          defaultValue={state.values?.description ?? defaultValues?.description ?? ""}
           maxLength={300}
           aria-invalid={state.fieldErrors?.description ? true : undefined}
         />

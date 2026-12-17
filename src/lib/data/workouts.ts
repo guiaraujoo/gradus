@@ -47,7 +47,6 @@ export type CatalogExercise = {
   muscleGroupId: number | null;
   muscleGroup: string | null;
   machine: string | null;
-  isCustom: boolean;
 };
 
 type NamedRelation = { name: string } | null;
@@ -144,7 +143,7 @@ export async function getWorkout(id: string): Promise<WorkoutDetail | null> {
   };
 }
 
-/** Catálogo geral + exercícios personalizados do usuário (o RLS filtra). */
+/** Catálogo geral ativo (exercícios arquivados pelo admin ficam de fora). */
 export async function getExerciseCatalog(): Promise<{
   exercises: CatalogExercise[];
   muscleGroups: MuscleGroup[];
@@ -156,8 +155,9 @@ export async function getExerciseCatalog(): Promise<{
     supabase
       .from("exercises")
       .select(
-        "id, name, category, owner_id, muscle_group_id, muscle_group:muscle_groups(name), machine:machines(name)",
+        "id, name, category, muscle_group_id, muscle_group:muscle_groups(name), machine:machines(name)",
       )
+      .is("owner_id", null)
       .is("archived_at", null)
       .order("name"),
     supabase.from("muscle_groups").select("id, name").order("id"),
@@ -176,9 +176,8 @@ export async function getExerciseCatalog(): Promise<{
       name: row.name,
       category: row.category,
       muscleGroupId: row.muscle_group_id,
-      muscleGroup: (row.muscle_group as NamedRelation)?.name ?? null,
-      machine: (row.machine as NamedRelation)?.name ?? null,
-      isCustom: row.owner_id !== null,
+      muscleGroup: row.muscle_group?.name ?? null,
+      machine: row.machine?.name ?? null,
     })),
     muscleGroups: groupsResult.data ?? [],
   };

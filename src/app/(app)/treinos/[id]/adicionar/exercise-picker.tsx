@@ -5,7 +5,7 @@ import { Check, Search } from "lucide-react";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import type { CatalogExercise, MuscleGroup } from "@/lib/data/workouts";
-import { cn } from "@/lib/utils";
+import { cn, normalizeText as normalize } from "@/lib/utils";
 import type { FormState } from "../../actions";
 
 type Props = {
@@ -15,10 +15,6 @@ type Props = {
   alreadyInWorkout: string[];
 };
 
-/** Remove acentos e caixa para a busca achar "Gluteo" em "Glúteos". */
-function normalize(text: string) {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-}
 
 export function ExercisePicker({ action, exercises, muscleGroups, alreadyInWorkout }: Props) {
   const [state, formAction] = useActionState(action, {});
@@ -129,9 +125,6 @@ export function ExercisePicker({ action, exercises, muscleGroups, alreadyInWorko
                         : [exercise.muscleGroup, exercise.machine].filter(Boolean).join(" · ")}
                     </span>
                   </span>
-                  {exercise.isCustom ? (
-                    <span className="rounded-full bg-violet/20 px-2 py-0.5 text-xs text-violet-soft">Meu</span>
-                  ) : null}
                 </button>
               </li>
             );

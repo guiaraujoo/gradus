@@ -9,6 +9,8 @@ export type AuthState = {
   error?: string;
   message?: string;
   fieldErrors?: Record<string, string[] | undefined>;
+  /** Valores enviados, para o formulário não ser limpo após um erro (senhas nunca voltam). */
+  values?: Record<string, string>;
 };
 
 const loginSchema = z.object({
@@ -35,9 +37,10 @@ function safeNext(value: FormDataEntryValue | null) {
 }
 
 export async function login(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const values = { email: String(formData.get("email") ?? "") };
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
-    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
   }
 
   const supabase = await createClient();
@@ -45,6 +48,7 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
 
   if (error) {
     return {
+      values,
       error:
         error.code === "email_not_confirmed"
           ? "Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada."
@@ -56,9 +60,13 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
 }
 
 export async function signup(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const values = {
+    name: String(formData.get("name") ?? ""),
+    email: String(formData.get("email") ?? ""),
+  };
   const parsed = signupSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
-    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
   }
 
   const { name, email, password } = parsed.data;
@@ -77,6 +85,7 @@ export async function signup(_prev: AuthState, formData: FormData): Promise<Auth
 
   if (error) {
     return {
+      values,
       error:
         error.code === "user_already_exists"
           ? "Já existe uma conta com este e-mail."
