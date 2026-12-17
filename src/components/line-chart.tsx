@@ -2,49 +2,67 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 
-export type ChartPoint = { date: string; weightKg: number };
+export type ChartPoint = {
+  /** Dia, "2026-12-17" */
+  date: string;
+  value: number;
+  /** Texto extra na dica, como o nome do treino. */
+  detail?: string;
+};
 
 const WIDTH = 340;
 const HEIGHT = 200;
-const PAD = { top: 16, right: 16, bottom: 28, left: 40 };
+const PAD = { top: 16, right: 16, bottom: 28, left: 44 };
 const PLOT_W = WIDTH - PAD.left - PAD.right;
 const PLOT_H = HEIGHT - PAD.top - PAD.bottom;
 
-const kg = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+const number = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const dayMonth = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" });
 const fullDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const tipDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const time = (date: string) => Date.parse(`${date}T00:00:00Z`);
 
-/** Escala do eixo Y com números "redondos" (0,5 · 1 · 2 · 5 · 10 kg). */
+const STEPS = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
+
+/** Escala do eixo Y com números "redondos", em até 4 faixas. */
 function yScale(values: number[]) {
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const span = Math.max(max - min, 1);
-  const step = [0.5, 1, 2, 5, 10, 20].find((candidate) => span / candidate <= 4) ?? 50;
-  const lo = Math.floor((min - step * 0.25) / step) * step;
+  // Linha reta (todos iguais): abre a escala em volta do valor
+  const span = max - min || Math.max(max * 0.1, 2);
+  const step = STEPS.find((candidate) => span / candidate <= 4) ?? 20000;
+  const lo = Math.max(0, Math.floor((min - step * 0.25) / step) * step);
   const hi = Math.ceil((max + step * 0.25) / step) * step;
   const ticks: number[] = [];
-  for (let value = lo; value <= hi + 1e-9; value += step) ticks.push(Math.round(value * 10) / 10);
+  for (let value = lo; value <= hi + 1e-9; value += step) ticks.push(Math.round(value * 100) / 100);
   return { lo, hi, ticks };
 }
 
+type Props = {
+  points: ChartPoint[];
+  /** O que a linha mede, para leitores de tela: "Peso corporal". */
+  label: string;
+  unit: string;
+};
+
 /**
- * Evolução do peso corporal (F13). Uma série só: sem legenda, linha de 2px,
- * grade discreta, valor atual marcado na ponta e dica ao tocar/passar o dedo.
- * A lista de pesagens abaixo do gráfico é a versão em tabela.
+ * Gráfico de linha de uma série no tempo (F08 e F13). Uma série só: sem
+ * legenda, linha de 2px, grade discreta, último valor marcado na ponta e dica
+ * ao tocar ou passar o mouse. A página mostra os mesmos dados numa lista, que
+ * serve de versão em tabela.
  */
-export function WeightChart({ points }: { points: ChartPoint[] }) {
+export function LineChart({ points, label, unit }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [active, setActive] = useState<number | null>(null);
   const titleId = useId();
 
   const chart = useMemo(() => {
-    const { lo, hi, ticks } = yScale(points.map((point) => point.weightKg));
+    const { lo, hi, ticks } = yScale(points.map((point) => point.value));
     const t0 = time(points[0].date);
     const t1 = time(points[points.length - 1].date);
     const x = (date: string) => PAD.left + (t1 === t0 ? PLOT_W / 2 : ((time(date) - t0) / (t1 - t0)) * PLOT_W);
     const y = (value: number) => PAD.top + (1 - (value - lo) / (hi - lo)) * PLOT_H;
-    const coords = points.map((point) => ({ ...point, cx: x(point.date), cy: y(point.weightKg) }));
+    const coords = points.map((point) => ({ ...point, cx: x(point.date), cy: y(point.value) }));
     const path = coords.map((c, index) => `${index === 0 ? "M" : "L"}${c.cx.toFixed(1)},${c.cy.toFixed(1)}`).join(" ");
     return { ticks, y, coords, path };
   }, [points]);
@@ -53,6 +71,7 @@ export function WeightChart({ points }: { points: ChartPoint[] }) {
   const last = points[points.length - 1];
   const lastCoord = chart.coords[chart.coords.length - 1];
   const focus = active === null ? null : chart.coords[active];
+  const withUnit = (value: number) => `${number.format(value)}${unit ? ` ${unit}` : ""}`;
 
   function pick(clientX: number) {
     const svg = svgRef.current;
@@ -93,10 +112,9 @@ export function WeightChart({ points }: { points: ChartPoint[] }) {
         }}
       >
         <title id={titleId}>
-          {`Peso corporal: ${kg.format(first.weightKg)} kg em ${fullDate.format(time(first.date))} e ${kg.format(last.weightKg)} kg em ${fullDate.format(time(last.date))}.`}
+          {`${label}: ${withUnit(first.value)} em ${fullDate.format(time(first.date))} e ${withUnit(last.value)} em ${fullDate.format(time(last.date))}, ${points.length} registros.`}
         </title>
 
-        {/* Grade e eixo Y */}
         {chart.ticks.map((tick) => (
           <g key={tick}>
             <line
@@ -108,29 +126,34 @@ export function WeightChart({ points }: { points: ChartPoint[] }) {
               strokeWidth={1}
             />
             <text x={PAD.left - 8} y={chart.y(tick)} dy="0.32em" textAnchor="end" className="fill-stone text-[10px]">
-              {kg.format(tick)}
+              {number.format(tick)}
             </text>
           </g>
         ))}
 
-        {/* Eixo X: primeira e última data */}
         <text x={PAD.left} y={HEIGHT - 8} textAnchor="start" className="fill-stone text-[10px]">
           {dayMonth.format(time(first.date))}
         </text>
-        {points.length > 1 ? (
+        {points.length > 1 && first.date !== last.date ? (
           <text x={WIDTH - PAD.right} y={HEIGHT - 8} textAnchor="end" className="fill-stone text-[10px]">
             {dayMonth.format(time(last.date))}
           </text>
         ) : null}
 
         <path d={chart.path} fill="none" className="stroke-acid" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-
-        {/* Valor atual, marcado na ponta da linha */}
         <circle cx={lastCoord.cx} cy={lastCoord.cy} r={5} className="fill-acid stroke-ink-soft" strokeWidth={2} />
 
         {focus ? (
           <g aria-hidden>
-            <line x1={focus.cx} x2={focus.cx} y1={PAD.top} y2={PAD.top + PLOT_H} className="stroke-stone" strokeWidth={1} strokeDasharray="3 3" />
+            <line
+              x1={focus.cx}
+              x2={focus.cx}
+              y1={PAD.top}
+              y2={PAD.top + PLOT_H}
+              className="stroke-stone"
+              strokeWidth={1}
+              strokeDasharray="3 3"
+            />
             <circle cx={focus.cx} cy={focus.cy} r={5} className="fill-paper stroke-ink-soft" strokeWidth={2} />
           </g>
         ) : null}
@@ -138,15 +161,16 @@ export function WeightChart({ points }: { points: ChartPoint[] }) {
 
       {focus ? (
         <div
-          className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-lg bg-paper px-2.5 py-1.5 text-center text-ink shadow-lg"
-          style={{ left: `${Math.min(85, Math.max(15, (focus.cx / WIDTH) * 100))}%` }}
+          className="pointer-events-none absolute top-0 w-max max-w-[48%] -translate-x-1/2 whitespace-nowrap rounded-lg bg-paper px-2.5 py-1.5 text-center text-ink shadow-lg"
+          style={{ left: `${Math.min(75, Math.max(25, (focus.cx / WIDTH) * 100))}%` }}
           role="status"
         >
-          <span className="block font-display text-lg leading-none">{kg.format(focus.weightKg)} kg</span>
-          <span className="block text-[11px] font-medium">{fullDate.format(time(focus.date))}</span>
+          <span className="block font-display text-lg leading-none">{withUnit(focus.value)}</span>
+          <span className="block text-[11px] font-medium">{tipDate.format(time(focus.date))}</span>
+          {focus.detail ? <span className="block truncate text-[11px] text-ink/70">{focus.detail}</span> : null}
         </div>
       ) : null}
-      <figcaption className="sr-only">Toque ou passe o dedo no gráfico para ver cada pesagem.</figcaption>
+      <figcaption className="sr-only">Toque ou passe o dedo no gráfico para ver cada registro.</figcaption>
     </figure>
   );
 }
