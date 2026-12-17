@@ -1,13 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, CloudOff, Copy, Loader2, MoreHorizontal, Plus, RotateCw } from "lucide-react";
+import { Check, CloudOff, Copy, History, Loader2, MoreHorizontal, Plus, RotateCw, Sparkles } from "lucide-react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { SubmitButton } from "@/components/submit-button";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import type { SessionExercise } from "@/lib/data/sessions";
+import type { PreviousPerformance, SessionExercise } from "@/lib/data/sessions";
 import { cn, formatKg, randomId } from "@/lib/utils";
 import {
   deleteSessionSet,
@@ -230,13 +231,16 @@ export function SessionLogger({ sessionId, inProgress, exercises: initialExercis
   }
 
   function addSet(exercise: LocalExercise, copyFrom?: LocalSet) {
+    // Copia a série escolhida ou a última; na primeira, parte do que foi
+    // feito da última vez (F11) e, sem histórico, da meta do treino
     const last = copyFrom ?? exercise.sets.at(-1);
+    const previous = exercise.previous?.sets[0];
     const set: LocalSet = {
       id: randomId(),
       exerciseId: exercise.exerciseId,
       setNumber: takeNumber(exercise.exerciseId),
-      reps: last ? last.reps : firstNumber(exercise.targetReps),
-      weightKg: last ? last.weightKg : null,
+      reps: last ? last.reps : (previous?.reps ?? firstNumber(exercise.targetReps)),
+      weightKg: last ? last.weightKg : (previous?.weightKg ?? null),
       notes: null,
     };
     updateSets(exercise.exerciseId, (sets) => [...sets, set]);
@@ -298,6 +302,7 @@ export function SessionLogger({ sessionId, inProgress, exercises: initialExercis
             <li key={exercise.exerciseId}>
               <ExerciseCard
                 index={index}
+                inProgress={inProgress}
                 markOutside={exercises.some((item) => item.inWorkout)}
                 exercise={exercise}
                 restoreKey={restoreKey}
@@ -388,6 +393,7 @@ function SyncBadge({ status, pendingCount, onRetry }: { status: SyncStatus; pend
 
 type ExerciseCardProps = {
   index: number;
+  inProgress: boolean;
   /** Marca exercícios que não estão no treino (só faz sentido se algum está). */
   markOutside: boolean;
   exercise: LocalExercise;
@@ -402,6 +408,7 @@ type ExerciseCardProps = {
 
 function ExerciseCard({
   index,
+  inProgress,
   markOutside,
   exercise,
   restoreKey,
@@ -453,6 +460,8 @@ function ExerciseCard({
         ) : null}
       </div>
 
+      <PreviousSummary exerciseId={exercise.exerciseId} previous={exercise.previous} inProgress={inProgress} />
+
       {exercise.sets.length > 0 ? (
         <div className="flex flex-col gap-2" role="group" aria-label={`Séries de ${exercise.name}`}>
           <div className="grid grid-cols-[2rem_1fr_1fr_2.75rem_2.75rem] gap-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-stone">
@@ -484,6 +493,70 @@ function ExerciseCard({
         {done.length > 0 ? <span className="text-xs text-stone">{formatKg(volumeOf(done))}</span> : null}
       </div>
     </Card>
+  );
+}
+
+/** Resumo da última execução do exercício, em qualquer treino (F11). */
+function PreviousSummary({
+  exerciseId,
+  previous,
+  inProgress,
+}: {
+  exerciseId: string;
+  previous: PreviousPerformance | null;
+  inProgress: boolean;
+}) {
+  if (!previous) {
+    return (
+      <p className="flex items-center gap-2 rounded-xl bg-ink px-3 py-2.5 text-xs text-stone">
+        <Sparkles className="size-3.5 shrink-0 text-violet-soft" aria-hidden />
+        {inProgress
+          ? "Primeira vez: ainda não há registros anteriores deste exercício."
+          : "Não há registros anteriores a esta sessão."}
+      </p>
+    );
+  }
+
+  const title = inProgress ? "Última vez" : "Vez anterior";
+  return (
+    <section aria-label={`${title}: ${previous.whenLabel}`} className="flex flex-col gap-2 rounded-xl bg-ink p-3">
+      <div className="flex items-center gap-2 text-xs">
+        <History className="size-3.5 shrink-0 text-violet-soft" aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-stone">
+          <span className="font-semibold uppercase tracking-wider text-violet-soft">{title}</span>
+          {" · "}
+          {previous.whenLabel} · {previous.workoutName}
+        </span>
+        <Link
+          href={`/historico/exercicios/${exerciseId}`}
+          className="shrink-0 font-semibold text-paper underline-offset-2 hover:underline"
+        >
+          Histórico
+        </Link>
+      </div>
+      <ol className="flex flex-wrap gap-1.5">
+        {previous.sets.map((set, index) => (
+          <li
+            key={index}
+            className="rounded-lg bg-ink-soft px-2 py-1 text-sm font-semibold ring-1 ring-ink-line"
+          >
+            <span className="sr-only">Série {index + 1}: </span>
+            {formatKg(set.weightKg)} × {set.reps}
+          </li>
+        ))}
+      </ol>
+      {previous.sets.some((set) => set.notes) ? (
+        <ul className="flex flex-col gap-0.5 text-xs text-stone">
+          {previous.sets.map((set, index) =>
+            set.notes ? (
+              <li key={index}>
+                Série {index + 1}: “{set.notes}”
+              </li>
+            ) : null,
+          )}
+        </ul>
+      ) : null}
+    </section>
   );
 }
 
