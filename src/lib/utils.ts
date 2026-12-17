@@ -35,3 +35,17 @@ export function formatKg(value: number) {
 export function plural(count: number, singular: string, pluralForm = `${singular}s`) {
   return `${count} ${count === 1 ? singular : pluralForm}`;
 }
+
+/** Diferença com sinal: "+2,5 kg", "−5 kg", "0 kg". */
+export function formatDelta(value: number, unit = "kg") {
+  const rounded = Math.round(value * 100) / 100;
+  const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "";
+  return `${sign}${kgFormat.format(Math.abs(rounded))}${unit ? ` ${unit}` : ""}`;
+}
+
+/** Variação percentual: "+12%", "−3%". null quando a base é zero. */
+export function formatPercent(from: number, to: number) {
+  if (from === 0) return null;
+  const percent = Math.round(((to - from) / from) * 100);
+  return `${percent > 0 ? "+" : percent < 0 ? "−" : ""}${Math.abs(percent)}%`;
+}

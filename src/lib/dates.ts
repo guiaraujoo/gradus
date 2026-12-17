@@ -52,6 +52,11 @@ export function relativeDay(date: Date | string, now: Date) {
   return shortDate.format(new Date(date));
 }
 
+/** "7 de dez." */
+export function formatShortDate(date: Date | string) {
+  return shortDate.format(new Date(date));
+}
+
 export function formatTime(date: Date | string) {
   return time.format(new Date(date));
 }

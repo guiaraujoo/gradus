@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronRight, Trophy } from "lucide-react";
+import { ChartLine, ChevronRight, Trophy } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { Card } from "@/components/ui/card";
 import { dayParts, formatDate, formatLongDate, relativeDay } from "@/lib/dates";
@@ -41,6 +41,15 @@ async function ExerciseHistoryContent({ params, searchParams }: Pick<Props, "par
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-acid">{history.muscleGroup}</p>
         ) : null}
         <h1 className="break-words font-display text-5xl uppercase leading-[0.9]">{history.name}</h1>
+        {summary ? (
+          <Link
+            href={`/evolucao/${history.exerciseId}`}
+            className="inline-flex items-center gap-1 self-start text-sm font-semibold text-acid hover:underline"
+          >
+            <ChartLine className="size-4" aria-hidden />
+            Ver evolução da carga
+          </Link>
+        ) : null}
       </header>
 
       {summary ? (
