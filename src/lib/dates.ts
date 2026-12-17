@@ -112,3 +112,6 @@ export function formatLongDate(date: Date | string) {
 const WEEKDAY_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const WEEKDAY_NAMES = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
 export { WEEKDAY_LETTERS, WEEKDAY_NAMES };
+
+/** Dia de pesagem do perfil: 0 = domingo ... 6 = sábado, como no banco. */
+export const WEIGH_IN_DAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];

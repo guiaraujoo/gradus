@@ -1,0 +1,210 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { CalendarCheck, Check, ChevronRight } from "lucide-react";
+import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
+import { Card } from "@/components/ui/card";
+import { WEIGH_IN_DAYS } from "@/lib/dates";
+import { getBodyWeightOverview, type BodyWeight, type BodyWeightOverview } from "@/lib/data/body-weight";
+import { parsePeriod } from "@/lib/data/progress";
+import { formatDelta, formatKg, plural } from "@/lib/utils";
+import { PeriodTabs } from "../period-tabs";
+import { TrendBadge, trendOf } from "../trend-badge";
+import { saveBodyWeight } from "./actions";
+import { WeekdayForm } from "./weekday-form";
+import { WeightChart } from "./weight-chart";
+import { WeightForm } from "./weight-form";
+
+export const metadata: Metadata = { title: "Peso corporal" };
+
+// Datas de pesagem são só dia (sem hora): formatadas em UTC para não "voltarem" um dia
+const longDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const shortDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" });
+const weekdayShort = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
+const mediumDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const kgNumber = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
+
+type Props = PageProps<"/evolucao/peso">;
+
+export default function BodyWeightPage({ searchParams }: Props) {
+  return (
+    <>
+      <BackLink href="/evolucao" label="Evolução" />
+      <PageHeader eyebrow="Acompanhamento" title="Peso corporal" />
+      <Suspense fallback={<Card className="h-96 animate-pulse" />}>
+        <Content searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+async function Content({ searchParams }: Pick<Props, "searchParams">) {
+  const query = await searchParams;
+  const period = parsePeriod(query.periodo);
+  const data = await getBodyWeightOverview(period);
+  const notice = query.aviso === "salvo" ? "Pesagem atualizada." : query.aviso === "excluido" ? "Pesagem excluída." : null;
+
+  return (
+    <>
+      {notice ? (
+        <p role="status" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acid">
+          <Check className="size-4" aria-hidden />
+          {notice}
+        </p>
+      ) : null}
+
+      <Card className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-display text-2xl uppercase">Registrar pesagem</h2>
+          <Reminder data={data} />
+        </div>
+        <WeightForm action={saveBodyWeight} today={data.today} submitLabel="Salvar pesagem" />
+      </Card>
+
+      {data.total === 0 ? (
+        <Card className="py-8 text-center text-sm text-stone">
+          Suas pesagens aparecem aqui, com o gráfico de evolução.
+        </Card>
+      ) : (
+        <>
+          <Indicators data={data} />
+          <PeriodTabs basePath="/evolucao/peso" active={period} />
+          <Evolution records={data.records} />
+          <RecordList records={data.records} />
+        </>
+      )}
+
+      <Card>
+        <WeekdayForm weekday={data.weighInWeekday} />
+      </Card>
+    </>
+  );
+}
+
+function Reminder({ data }: { data: BodyWeightOverview }) {
+  if (data.weighInWeekday === null) {
+    return <p className="text-sm text-stone">Pese-se sempre nas mesmas condições para comparar melhor.</p>;
+  }
+  const todayIndex = asDate(data.today).getUTCDay();
+  const daysUntil = (data.weighInWeekday - todayIndex + 7) % 7;
+  const weighedToday = data.latest?.measuredOn === data.today;
+
+  if (daysUntil === 0) {
+    return (
+      <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-acid">
+        <CalendarCheck className="size-4" aria-hidden />
+        {weighedToday ? "Pesagem de hoje registrada." : "Hoje é dia de pesagem."}
+      </p>
+    );
+  }
+  return (
+    <p className="text-sm text-stone">
+      Próxima pesagem: {WEIGH_IN_DAYS[data.weighInWeekday]} ({daysUntil === 1 ? "amanhã" : `em ${daysUntil} dias`}).
+    </p>
+  );
+}
+
+function Indicators({ data }: { data: BodyWeightOverview }) {
+  const { latest, previous, records } = data;
+  if (!latest) return null;
+  const delta = previous ? latest.weightKg - previous.weightKg : null;
+  const first = records[records.length - 1];
+  const newest = records[0];
+  const periodDelta = records.length > 1 ? newest.weightKg - first.weightKg : null;
+  const weights = records.map((record) => record.weightKg);
+
+  return (
+    <dl className="grid grid-cols-2 gap-2">
+      <Card className="col-span-2 flex flex-col gap-1.5 p-4">
+        <dt className="text-xs font-medium text-stone">Peso atual</dt>
+        <dd className="flex flex-wrap items-end gap-x-3 gap-y-1">
+          <span className="font-display text-5xl leading-none">{formatKg(latest.weightKg)}</span>
+          {delta !== null ? (
+            <TrendBadge trend={trendOf(delta)} className="mb-1">
+              {formatDelta(delta)} vs. anterior
+            </TrendBadge>
+          ) : null}
+        </dd>
+        <dd className="text-xs text-stone">em {longDate.format(asDate(latest.measuredOn))}</dd>
+      </Card>
+      <Card className="flex flex-col gap-1.5 p-3">
+        <dt className="text-[11px] font-medium uppercase tracking-wider text-stone">No período</dt>
+        <dd className="font-display text-3xl leading-none">{periodDelta !== null ? formatDelta(periodDelta) : "—"}</dd>
+        <dd className="text-xs text-stone">
+          {periodDelta !== null ? `desde ${shortDate.format(asDate(first.measuredOn))}` : plural(records.length, "pesagem", "pesagens")}
+        </dd>
+      </Card>
+      <Card className="flex flex-col gap-1.5 p-3">
+        <dt className="text-[11px] font-medium uppercase tracking-wider text-stone">Mín. · Máx.</dt>
+        <dd className="truncate font-display text-3xl leading-none">
+          {weights.length > 0 ? `${kgNumber.format(Math.min(...weights))}–${kgNumber.format(Math.max(...weights))}` : "—"}
+        </dd>
+        <dd className="text-xs text-stone">kg · {plural(records.length, "pesagem", "pesagens")} no período</dd>
+      </Card>
+    </dl>
+  );
+}
+
+function Evolution({ records }: { records: BodyWeight[] }) {
+  return (
+    <section aria-labelledby="grafico-titulo" className="flex flex-col gap-3">
+      <h2 id="grafico-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+        Evolução
+      </h2>
+      <Card className="p-4">
+        {records.length < 2 ? (
+          <p className="py-6 text-center text-sm text-stone">
+            {records.length === 0
+              ? "Nenhuma pesagem nesse período."
+              : "Registre pelo menos duas pesagens no período para ver o gráfico."}
+          </p>
+        ) : (
+          <WeightChart
+            points={[...records].reverse().map((record) => ({ date: record.measuredOn, weightKg: record.weightKg }))}
+          />
+        )}
+      </Card>
+    </section>
+  );
+}
+
+function RecordList({ records }: { records: BodyWeight[] }) {
+  if (records.length === 0) return null;
+  return (
+    <section aria-labelledby="pesagens-titulo" className="flex flex-col gap-3">
+      <h2 id="pesagens-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+        Pesagens
+      </h2>
+      <ol className="flex flex-col gap-2">
+        {records.map((record, index) => {
+          const older = records[index + 1];
+          const delta = older ? record.weightKg - older.weightKg : null;
+          return (
+            <li key={record.id}>
+              <Link
+                href={`/evolucao/peso/${record.id}`}
+                aria-label={`Editar pesagem de ${longDate.format(asDate(record.measuredOn))}`}
+                className="flex items-center gap-3 rounded-2xl bg-ink-soft p-3 ring-1 ring-ink-line hover:bg-ink-line/40"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">
+                    {mediumDate.format(asDate(record.measuredOn))}
+                    <span className="font-normal text-stone"> · {weekdayShort.format(asDate(record.measuredOn)).replace(".", "")}</span>
+                  </span>
+                  {record.notes ? <span className="block truncate text-sm text-stone">{record.notes}</span> : null}
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="font-display text-xl leading-none">{formatKg(record.weightKg)}</span>
+                  {delta !== null ? <TrendBadge trend={trendOf(delta)}>{formatDelta(delta)}</TrendBadge> : null}
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-stone" aria-hidden />
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Scale } from "lucide-react";
 import { ComingSoon } from "@/components/coming-soon";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
@@ -28,10 +28,17 @@ export default function ProgressPage() {
       >
         <Overview />
       </Suspense>
-      <ComingSoon
-        feature="F08 · F13"
-        description="Gráficos de evolução e acompanhamento do peso corporal."
-      />
+      <Link href="/evolucao/peso">
+        <Card className="flex items-center gap-4 hover:bg-ink-line/40">
+          <Scale className="size-7 shrink-0 text-violet-soft" aria-hidden />
+          <span className="flex-1">
+            <span className="block font-semibold">Peso corporal</span>
+            <span className="block text-sm text-stone">Registre pesagens e acompanhe a evolução</span>
+          </span>
+          <ChevronRight className="size-5 text-stone" aria-hidden />
+        </Card>
+      </Link>
+      <ComingSoon feature="F08" description="Gráficos de evolução da carga por exercício." />
     </>
   );
 }

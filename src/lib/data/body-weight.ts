@@ -1,0 +1,93 @@
+import "server-only";
+import { z } from "zod";
+import { getCurrentUser } from "@/lib/auth";
+import { PERIODS, type Period } from "@/lib/data/progress";
+import { dayKey } from "@/lib/dates";
+import { createClient } from "@/lib/supabase/server";
+
+export type BodyWeight = {
+  id: string;
+  /** "2026-12-17" */
+  measuredOn: string;
+  weightKg: number;
+  notes: string | null;
+};
+
+type Row = { id: string; measured_on: string; weight_kg: number; notes: string | null };
+
+function toBodyWeight(row: Row): BodyWeight {
+  return { id: row.id, measuredOn: row.measured_on, weightKg: Number(row.weight_kg), notes: row.notes };
+}
+
+export type BodyWeightOverview = {
+  today: string;
+  /** 0 = domingo ... 6 = sábado; null = sem dia definido. */
+  weighInWeekday: number | null;
+  /** As duas pesagens mais recentes, de todo o histórico. */
+  latest: BodyWeight | null;
+  previous: BodyWeight | null;
+  total: number;
+  /** Pesagens do período, da mais recente para a mais antiga. */
+  records: BodyWeight[];
+};
+
+/** Limite de linhas por consulta do Supabase. */
+const MAX_RECORDS = 1000;
+
+export async function getBodyWeightOverview(period: Period): Promise<BodyWeightOverview> {
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const today = dayKey(new Date());
+
+  const days = PERIODS.find((item) => item.value === period)?.days ?? null;
+  let recordsQuery = supabase
+    .from("body_weights")
+    .select("id, measured_on, weight_kg, notes")
+    .eq("user_id", user.id)
+    .order("measured_on", { ascending: false })
+    .limit(MAX_RECORDS);
+  if (days !== null) {
+    const since = new Date(`${today}T12:00:00Z`);
+    since.setUTCDate(since.getUTCDate() - days);
+    recordsQuery = recordsQuery.gte("measured_on", since.toISOString().slice(0, 10));
+  }
+
+  const [profile, recent, total, records] = await Promise.all([
+    supabase.from("profiles").select("weigh_in_weekday").eq("id", user.id).maybeSingle(),
+    supabase
+      .from("body_weights")
+      .select("id, measured_on, weight_kg, notes")
+      .eq("user_id", user.id)
+      .order("measured_on", { ascending: false })
+      .limit(2),
+    supabase.from("body_weights").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+    recordsQuery,
+  ]);
+  for (const result of [profile, recent, total, records]) {
+    if (result.error) throw new Error(`Erro ao carregar peso corporal: ${result.error.message}`);
+  }
+
+  const recentRows = (recent.data ?? []).map(toBodyWeight);
+  return {
+    today,
+    weighInWeekday: profile.data?.weigh_in_weekday ?? null,
+    latest: recentRows[0] ?? null,
+    previous: recentRows[1] ?? null,
+    total: total.count ?? 0,
+    records: (records.data ?? []).map(toBodyWeight),
+  };
+}
+
+export async function getBodyWeight(id: string): Promise<(BodyWeight & { today: string }) | null> {
+  if (!z.uuid().safeParse(id).success) return null;
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("body_weights")
+    .select("id, measured_on, weight_kg, notes")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error) throw new Error(`Erro ao carregar pesagem: ${error.message}`);
+  return data ? { ...toBodyWeight(data), today: dayKey(new Date()) } : null;
+}
