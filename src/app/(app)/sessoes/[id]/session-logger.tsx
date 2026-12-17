@@ -538,7 +538,6 @@ function PreviousSummary({
         {previous.sets.map((set, index) => (
           <li
             key={index}
-            title={set.notes ?? undefined}
             className="rounded-lg bg-ink-soft px-2 py-1 text-sm font-semibold ring-1 ring-ink-line"
           >
             <span className="sr-only">Série {index + 1}: </span>
@@ -546,6 +545,17 @@ function PreviousSummary({
           </li>
         ))}
       </ol>
+      {previous.sets.some((set) => set.notes) ? (
+        <ul className="flex flex-col gap-0.5 text-xs text-stone">
+          {previous.sets.map((set, index) =>
+            set.notes ? (
+              <li key={index}>
+                Série {index + 1}: “{set.notes}”
+              </li>
+            ) : null,
+          )}
+        </ul>
+      ) : null}
     </section>
   );
 }
