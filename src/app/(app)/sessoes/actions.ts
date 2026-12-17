@@ -50,6 +50,88 @@ export async function startSession(workoutId: string) {
   redirect(`/sessoes/${session.id}`);
 }
 
+// ---------------------------------------------------------------------------
+// Séries (F04)
+//
+// Chamadas direto do componente da sessão, que guarda as alterações no
+// aparelho e envia uma a uma. Por isso devolvem um resultado em vez de lançar
+// erro, e o id da série é gerado no cliente: reenviar a mesma série não
+// duplica o registro.
+// ---------------------------------------------------------------------------
+
+export type SetResult = { ok: true } | { ok: false; error: string };
+
+const setSchema = z.object({
+  id: idSchema,
+  sessionId: idSchema,
+  exerciseId: idSchema,
+  setNumber: z.int().min(1).max(999),
+  reps: z.int("Informe as repetições.").min(0, "Repetições inválidas.").max(1000, "Repetições demais."),
+  weightKg: z
+    .number("Carga inválida.")
+    .min(0, "A carga não pode ser negativa.")
+    .max(9999, "Carga alta demais.")
+    .transform((value) => Math.round(value * 100) / 100),
+  notes: z
+    .string()
+    .trim()
+    .max(200, "Use até 200 caracteres na observação.")
+    .nullable()
+    .transform((value) => value || null),
+});
+
+export type SetInput = z.input<typeof setSchema>;
+
+export async function saveSessionSet(input: SetInput): Promise<SetResult> {
+  const parsed = setSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Série inválida." };
+  }
+
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const set = parsed.data;
+
+  const { error } = await supabase.from("session_sets").upsert(
+    {
+      id: set.id,
+      session_id: set.sessionId,
+      user_id: user.id,
+      exercise_id: set.exerciseId,
+      set_number: set.setNumber,
+      reps: set.reps,
+      weight_kg: set.weightKg,
+      notes: set.notes,
+    },
+    { onConflict: "id" },
+  );
+
+  if (error) {
+    if (error.code === "23505") return { ok: false, error: "Essa série já foi registrada em outro aparelho." };
+    if (error.code === "P0001" || error.code === "23503" || error.code === "42501") {
+      return { ok: false, error: "Sessão ou exercício não encontrado." };
+    }
+    return { ok: false, error: "Não foi possível salvar a série." };
+  }
+  return { ok: true };
+}
+
+export async function deleteSessionSet(setId: string): Promise<SetResult> {
+  const id = idSchema.safeParse(setId);
+  if (!id.success) return { ok: false, error: "Série inválida." };
+
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const { error } = await supabase.from("session_sets").delete().eq("id", id.data).eq("user_id", user.id);
+  if (error) return { ok: false, error: "Não foi possível excluir a série." };
+  return { ok: true };
+}
+
+/** Atualiza dashboard e histórico depois de corrigir um treino já finalizado. */
+export async function refreshAfterSetChanges() {
+  refreshAppPages();
+}
+
 export async function finishSession(sessionId: string) {
   const id = idSchema.parse(sessionId);
   const supabase = await createClient();

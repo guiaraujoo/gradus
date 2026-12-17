@@ -2,13 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink } from "@/components/back-link";
-import { ComingSoon } from "@/components/coming-soon";
-import { ConfirmAction } from "@/components/confirm-action";
-import { SubmitButton } from "@/components/submit-button";
 import { Card } from "@/components/ui/card";
 import { formatDuration, formatTime, relativeDay } from "@/lib/dates";
 import { getSession } from "@/lib/data/sessions";
-import { discardSession, finishSession } from "../actions";
+import { SessionLogger } from "./session-logger";
 
 export const metadata: Metadata = { title: "Sessão de treino" };
 
@@ -45,54 +42,7 @@ async function SessionDetail({ params }: { params: PageProps<"/sessoes/[id]">["p
         </p>
       </header>
 
-      <section className="flex flex-col gap-3" aria-labelledby="plano-titulo">
-        <h2 id="plano-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
-          Exercícios do treino
-        </h2>
-        {session.plannedExercises.length === 0 ? (
-          <Card className="text-center text-stone">Este treino não tem exercícios cadastrados.</Card>
-        ) : (
-          <ol className="flex flex-col gap-2">
-            {session.plannedExercises.map((exercise, index) => (
-              <li key={exercise.id}>
-                <Card className="flex items-center gap-3 p-4">
-                  <span className="font-display text-2xl leading-none text-acid" aria-hidden>
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold leading-tight">{exercise.name}</span>
-                    <span className="block text-sm text-stone">{exercise.muscleGroup}</span>
-                  </span>
-                  <span className="shrink-0 text-sm font-semibold">
-                    {exercise.targetSets ?? "–"} × {exercise.targetReps ?? "–"}
-                  </span>
-                </Card>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-
-      <ComingSoon
-        feature="F04"
-        description="O registro de séries, repetições e cargas desta sessão chega na próxima etapa."
-      />
-
-      {inProgress ? (
-        <div className="flex flex-col gap-3">
-          <form action={finishSession.bind(null, session.id)}>
-            <SubmitButton className="w-full" pendingLabel="Finalizando…">
-              Finalizar treino
-            </SubmitButton>
-          </form>
-          <ConfirmAction
-            action={discardSession.bind(null, session.id)}
-            label="Descartar sessão"
-            confirmLabel="Sim, descartar"
-            confirmMessage="Descartar esta sessão? Ela não vai aparecer no histórico."
-          />
-        </div>
-      ) : null}
+      <SessionLogger sessionId={session.id} inProgress={inProgress} exercises={session.exercises} />
     </>
   );
 }
