@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { getSupabaseEnv } from "./env";
 
 /**
@@ -11,6 +12,11 @@ import { getSupabaseEnv } from "./env";
  * isso precisam ficar dentro de um <Suspense>.
  */
 export async function createClient() {
+  // O Supabase lê o relógio (Date.now) para validar o token. connection()
+  // avisa o Next.js que isso só pode rodar na requisição real, e não no
+  // prefetch/pré-renderização — evita o erro "Blocking Route: Date.now()".
+  await connection();
+
   const { url, key } = getSupabaseEnv();
   const cookieStore = await cookies();
 
