@@ -147,6 +147,10 @@ public/
 
 Todas as tabelas têm **Row Level Security**: cada usuário só acessa os próprios dados. O catálogo é editável apenas por administradores (a F03, de exercícios personalizados, foi descartada). Cargas e pesos são gravados sempre em kg.
 
+### Registro de séries sem internet
+
+Na tela da sessão (`src/app/(app)/sessoes/[id]/session-logger.tsx`), cada série aparece na hora e entra numa fila guardada no aparelho (`localStorage`). A fila é enviada ao servidor em seguida. Se a conexão cair, ela é reenviada quando a internet voltar, mesmo que a página seja recarregada. O id da série é gerado no aparelho, então reenviar a mesma série não cria uma duplicada. O treino só pode ser finalizado depois que a fila estiver vazia.
+
 ### Tipos do banco
 
 `src/types/database.ts` descreve as tabelas para o TypeScript. Sempre que mudar o banco (nova migration), regenere a partir do projeto no Supabase:

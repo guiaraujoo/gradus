@@ -1,0 +1,657 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, CloudOff, Copy, Loader2, MoreHorizontal, Plus, RotateCw } from "lucide-react";
+import { ConfirmAction } from "@/components/confirm-action";
+import { SubmitButton } from "@/components/submit-button";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import type { SessionExercise } from "@/lib/data/sessions";
+import { cn, randomId } from "@/lib/utils";
+import {
+  deleteSessionSet,
+  discardSession,
+  finishSession,
+  refreshAfterSetChanges,
+  saveSessionSet,
+  type SetResult,
+} from "../actions";
+
+/** Série na tela. reps null = rascunho, ainda não enviado. */
+type LocalSet = {
+  id: string;
+  exerciseId: string;
+  setNumber: number;
+  reps: number | null;
+  weightKg: number | null;
+  notes: string | null;
+};
+
+type LocalExercise = Omit<SessionExercise, "sets"> & { sets: LocalSet[] };
+
+type PendingOp = ({ kind: "save"; set: LocalSet } | { kind: "delete" }) & { version: number };
+
+type SyncStatus = "saved" | "saving" | "offline";
+
+const storageKey = (sessionId: string) => `gradus:sessao:${sessionId}`;
+
+type Props = {
+  sessionId: string;
+  inProgress: boolean;
+  exercises: SessionExercise[];
+};
+
+/**
+ * Registro de séries (F04).
+ *
+ * Cada alteração aparece na hora e entra numa fila guardada no aparelho
+ * (localStorage). A fila é enviada ao servidor em seguida; se a internet da
+ * academia cair, nada se perde: ela é reenviada quando a conexão voltar,
+ * inclusive depois de recarregar a página.
+ */
+export function SessionLogger({ sessionId, inProgress, exercises: initialExercises }: Props) {
+  const [exercises, setExercises] = useState<LocalExercise[]>(initialExercises);
+  const [status, setStatus] = useState<SyncStatus>("saved");
+  const [pendingCount, setPendingCount] = useState(0);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [restoreKey, setRestoreKey] = useState(0);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [finishError, setFinishError] = useState<string | null>(null);
+
+  const pending = useRef<Record<string, PendingOp>>({});
+  const version = useRef(0);
+  const flushing = useRef<Promise<boolean> | null>(null);
+  const nextNumber = useRef<Record<string, number>>({});
+  const restored = useRef(false);
+
+  const persist = useCallback(() => {
+    const count = Object.keys(pending.current).length;
+    setPendingCount(count);
+    try {
+      if (count === 0) localStorage.removeItem(storageKey(sessionId));
+      else localStorage.setItem(storageKey(sessionId), JSON.stringify(pending.current));
+    } catch {
+      // Armazenamento indisponível (modo privado): a fila fica só na memória
+    }
+  }, [sessionId]);
+
+  const flush = useCallback((): Promise<boolean> => {
+    // Já está enviando: o laço abaixo também pega o que entrar na fila agora
+    if (flushing.current) return flushing.current;
+
+    const run = async () => {
+      if (Object.keys(pending.current).length === 0) {
+        setStatus("saved");
+        return true;
+      }
+      setStatus("saving");
+      let changed = false;
+      try {
+        while (Object.keys(pending.current).length > 0) {
+          // Exclusões primeiro
+          const entries = Object.entries(pending.current).sort(
+            ([, a], [, b]) => Number(b.kind === "delete") - Number(a.kind === "delete"),
+          );
+          for (const [id, op] of entries) {
+            if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error("offline");
+            const result: SetResult =
+              op.kind === "delete"
+                ? await deleteSessionSet(id)
+                : await saveSessionSet({
+                    id,
+                    sessionId,
+                    exerciseId: op.set.exerciseId,
+                    setNumber: op.set.setNumber,
+                    reps: op.set.reps ?? 0,
+                    weightKg: op.set.weightKg ?? 0,
+                    notes: op.set.notes,
+                  });
+
+            // Só tira da fila se não houve nova alteração enquanto enviava
+            if (pending.current[id]?.version === op.version) delete pending.current[id];
+            persist();
+            changed = true;
+            setErrors((current) => {
+              const next = { ...current };
+              if (result.ok) delete next[id];
+              else next[id] = result.error;
+              return next;
+            });
+          }
+
+          // Treino já finalizado: atualiza dashboard e histórico
+          if (changed && !inProgress && Object.keys(pending.current).length === 0) {
+            changed = false;
+            await refreshAfterSetChanges();
+          }
+        }
+        setStatus("saved");
+        return true;
+      } catch {
+        setStatus("offline");
+        return false;
+      }
+    };
+
+    flushing.current = run().finally(() => {
+      flushing.current = null;
+    });
+    return flushing.current;
+  }, [inProgress, persist, sessionId]);
+
+  const enqueue = useCallback(
+    (id: string, op: { kind: "save"; set: LocalSet } | { kind: "delete" }) => {
+      version.current += 1;
+      pending.current[id] = { ...op, version: version.current };
+      persist();
+      void flush();
+    },
+    [flush, persist],
+  );
+
+  // Ao abrir: aplica o que ficou pendente no aparelho e tenta enviar
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+
+    const numbers: Record<string, number> = {};
+    let stored: Record<string, PendingOp> = {};
+    try {
+      stored = JSON.parse(localStorage.getItem(storageKey(sessionId)) ?? "{}") as Record<string, PendingOp>;
+    } catch {
+      stored = {};
+    }
+
+    pending.current = stored;
+    version.current = Math.max(0, ...Object.values(stored).map((op) => op.version));
+
+    const ops = Object.entries(stored);
+    const merged = initialExercises.map((exercise) => {
+      let sets: LocalSet[] = exercise.sets.filter((set) => stored[set.id]?.kind !== "delete");
+      for (const [id, op] of ops) {
+        if (op.kind !== "save" || op.set.exerciseId !== exercise.exerciseId) continue;
+        sets = [...sets.filter((set) => set.id !== id), op.set];
+      }
+      sets.sort((a, b) => a.setNumber - b.setNumber);
+      numbers[exercise.exerciseId] = Math.max(0, ...sets.map((set) => set.setNumber));
+      return { ...exercise, sets };
+    });
+
+    // Números já usados (mesmo de séries excluídas) não são reaproveitados
+    for (const op of Object.values(stored)) {
+      if (op.kind === "save") {
+        numbers[op.set.exerciseId] = Math.max(numbers[op.set.exerciseId] ?? 0, op.set.setNumber);
+      }
+    }
+    nextNumber.current = numbers;
+
+    if (ops.length > 0) {
+      // Sincroniza com um sistema externo (localStorage), só uma vez ao abrir
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setExercises(merged);
+      setRestoreKey((key) => key + 1);
+    }
+    persist();
+    void flush();
+  }, [flush, initialExercises, persist, sessionId]);
+
+  // Reenvia quando a conexão volta, e tenta de novo de tempos em tempos
+  useEffect(() => {
+    const retry = () => void flush();
+    window.addEventListener("online", retry);
+    const timer = status === "offline" ? window.setInterval(retry, 15_000) : undefined;
+    return () => {
+      window.removeEventListener("online", retry);
+      if (timer) window.clearInterval(timer);
+    };
+  }, [flush, status]);
+
+  // Avisa antes de sair da página com séries ainda não enviadas
+  useEffect(() => {
+    if (pendingCount === 0) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [pendingCount]);
+
+  function updateSets(exerciseId: string, change: (sets: LocalSet[]) => LocalSet[]) {
+    setExercises((current) =>
+      current.map((exercise) =>
+        exercise.exerciseId === exerciseId ? { ...exercise, sets: change(exercise.sets) } : exercise,
+      ),
+    );
+  }
+
+  function takeNumber(exerciseId: string) {
+    const number = (nextNumber.current[exerciseId] ?? 0) + 1;
+    nextNumber.current[exerciseId] = number;
+    return number;
+  }
+
+  function addSet(exercise: LocalExercise, copyFrom?: LocalSet) {
+    const last = copyFrom ?? exercise.sets.at(-1);
+    const set: LocalSet = {
+      id: randomId(),
+      exerciseId: exercise.exerciseId,
+      setNumber: takeNumber(exercise.exerciseId),
+      reps: last ? last.reps : firstNumber(exercise.targetReps),
+      weightKg: last ? last.weightKg : null,
+      notes: null,
+    };
+    updateSets(exercise.exerciseId, (sets) => [...sets, set]);
+    if (set.reps !== null) enqueue(set.id, { kind: "save", set });
+    if (!copyFrom) setFocusId(set.id);
+  }
+
+  function changeSet(set: LocalSet) {
+    updateSets(set.exerciseId, (sets) => sets.map((item) => (item.id === set.id ? set : item)));
+    if (set.reps !== null) enqueue(set.id, { kind: "save", set });
+  }
+
+  function removeSet(set: LocalSet) {
+    updateSets(set.exerciseId, (sets) => sets.filter((item) => item.id !== set.id));
+    setErrors((current) => {
+      const next = { ...current };
+      delete next[set.id];
+      return next;
+    });
+    if (set.reps === null && !pending.current[set.id]) return; // rascunho nunca enviado
+    enqueue(set.id, { kind: "delete" });
+  }
+
+  async function finish() {
+    setFinishError(null);
+    const synced = await flush();
+    if (!synced || Object.keys(pending.current).length > 0) {
+      setFinishError("Ainda há séries sem salvar. Verifique a conexão e tente de novo.");
+      return;
+    }
+    await finishSession(sessionId);
+  }
+
+  async function discard() {
+    pending.current = {};
+    persist();
+    await discardSession(sessionId);
+  }
+
+  const loggedSets = exercises.flatMap((exercise) => exercise.sets).filter((set) => set.reps !== null);
+
+  return (
+    <>
+      <SyncBadge status={status} pendingCount={pendingCount} onRetry={() => void flush()} />
+
+      {!inProgress ? (
+        <p className="text-sm text-stone">
+          Você pode corrigir os valores registrados. As alterações valem para o histórico e os indicadores.
+        </p>
+      ) : null}
+
+      {exercises.length === 0 ? (
+        <Card className="text-center text-stone">
+          Este treino não tem exercícios cadastrados. Adicione exercícios ao treino para registrar séries.
+        </Card>
+      ) : (
+        <ol className="flex flex-col gap-4">
+          {exercises.map((exercise, index) => (
+            <li key={exercise.exerciseId}>
+              <ExerciseCard
+                index={index}
+                exercise={exercise}
+                restoreKey={restoreKey}
+                errors={errors}
+                focusId={focusId}
+                onAdd={() => addSet(exercise)}
+                onDuplicate={(set) => addSet(exercise, set)}
+                onChange={changeSet}
+                onRemove={removeSet}
+              />
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {inProgress ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-center text-sm text-stone" aria-live="polite">
+            {loggedSets.length === 0
+              ? "Nenhuma série registrada ainda."
+              : `${loggedSets.length} ${loggedSets.length === 1 ? "série registrada" : "séries registradas"} · ${formatKg(volumeOf(loggedSets))} de volume`}
+          </p>
+          <form action={finish}>
+            <SubmitButton className="w-full" pendingLabel="Finalizando…">
+              Finalizar treino
+            </SubmitButton>
+          </form>
+          {finishError ? (
+            <p role="alert" className="text-center text-sm text-danger">
+              {finishError}
+            </p>
+          ) : null}
+          <ConfirmAction
+            action={discard}
+            label="Descartar sessão"
+            confirmLabel="Sim, descartar"
+            confirmMessage="Descartar esta sessão? As séries registradas nela serão apagadas e ela não vai aparecer no histórico."
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function SyncBadge({ status, pendingCount, onRetry }: { status: SyncStatus; pendingCount: number; onRetry: () => void }) {
+  const pendingText = `${pendingCount} ${pendingCount === 1 ? "alteração pendente" : "alterações pendentes"}`;
+  return (
+    <>
+      <p className="-mt-3 flex items-center gap-2 text-xs font-semibold" aria-live="polite">
+        {status === "offline" ? (
+          <span className="inline-flex items-center gap-1.5 text-danger">
+            <CloudOff className="size-3.5" aria-hidden />
+            Sem conexão · {pendingText}
+          </span>
+        ) : status === "saving" ? (
+          <span className="inline-flex items-center gap-1.5 text-stone">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            Salvando…
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-acid">
+            <Check className="size-3.5" aria-hidden />
+            Tudo salvo
+          </span>
+        )}
+      </p>
+
+      {/* Sem conexão: aviso fixo acima do menu, visível em qualquer ponto da tela */}
+      {status === "offline" ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 flex justify-center px-4">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-danger px-4 py-2.5 text-sm font-semibold text-ink shadow-lg"
+          >
+            <CloudOff className="size-4" aria-hidden />
+            Sem conexão · {pendingText}
+            <RotateCw className="size-4" aria-hidden />
+            <span className="sr-only">Tentar de novo</span>
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+type ExerciseCardProps = {
+  index: number;
+  exercise: LocalExercise;
+  restoreKey: number;
+  errors: Record<string, string>;
+  focusId: string | null;
+  onAdd: () => void;
+  onDuplicate: (set: LocalSet) => void;
+  onChange: (set: LocalSet) => void;
+  onRemove: (set: LocalSet) => void;
+};
+
+function ExerciseCard({
+  index,
+  exercise,
+  restoreKey,
+  errors,
+  focusId,
+  onAdd,
+  onDuplicate,
+  onChange,
+  onRemove,
+}: ExerciseCardProps) {
+  const done = exercise.sets.filter((set) => set.reps !== null);
+  const complete = exercise.targetSets !== null && done.length >= exercise.targetSets;
+  const titleId = `exercicio-${exercise.exerciseId}`;
+
+  return (
+    <Card className={cn("flex flex-col gap-4 p-4", complete && "ring-acid/70")} aria-labelledby={titleId}>
+      <div className="flex items-start gap-3">
+        <span
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-full font-display text-lg leading-none",
+            complete ? "bg-acid text-ink" : "bg-ink text-acid",
+          )}
+          aria-hidden
+        >
+          {complete ? <Check className="size-5" /> : String(index + 1).padStart(2, "0")}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 id={titleId} className="font-semibold leading-tight">
+            {exercise.name}
+          </h3>
+          <p className="text-sm text-stone">
+            {[
+              exercise.muscleGroup,
+              exercise.inWorkout
+                ? `Meta ${exercise.targetSets ?? "–"} × ${exercise.targetReps ?? "–"}`
+                : "Fora do treino",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        {exercise.targetSets !== null ? (
+          <span className={cn("shrink-0 text-sm font-semibold", complete ? "text-acid" : "text-stone")}>
+            {done.length}/{exercise.targetSets}
+            <span className="sr-only"> séries feitas</span>
+          </span>
+        ) : null}
+      </div>
+
+      {exercise.sets.length > 0 ? (
+        <div className="flex flex-col gap-2" role="group" aria-label={`Séries de ${exercise.name}`}>
+          <div className="grid grid-cols-[2rem_1fr_1fr_2.75rem_2.75rem] gap-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-stone">
+            <span className="text-center">Série</span>
+            <span className="text-center">Kg</span>
+            <span className="text-center">Reps</span>
+          </div>
+          {exercise.sets.map((set, position) => (
+            <SetRow
+              key={`${set.id}:${restoreKey}`}
+              set={set}
+              position={position + 1}
+              exerciseName={exercise.name}
+              error={errors[set.id]}
+              autoFocus={focusId === set.id}
+              onChange={onChange}
+              onDuplicate={() => onDuplicate(set)}
+              onRemove={() => onRemove(set)}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      <div className="flex items-center gap-3">
+        <Button type="button" variant="secondary" size="sm" className="flex-1" onClick={onAdd}>
+          <Plus className="size-4" aria-hidden />
+          Adicionar série
+        </Button>
+        {done.length > 0 ? <span className="text-xs text-stone">{formatKg(volumeOf(done))}</span> : null}
+      </div>
+    </Card>
+  );
+}
+
+type SetRowProps = {
+  set: LocalSet;
+  position: number;
+  exerciseName: string;
+  error?: string;
+  autoFocus: boolean;
+  onChange: (set: LocalSet) => void;
+  onDuplicate: () => void;
+  onRemove: () => void;
+};
+
+function SetRow({ set, position, exerciseName, error, autoFocus, onChange, onDuplicate, onRemove }: SetRowProps) {
+  const [weight, setWeight] = useState(formatWeightInput(set.weightKg));
+  const [reps, setReps] = useState(set.reps === null ? "" : String(set.reps));
+  const [notes, setNotes] = useState(set.notes ?? "");
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  const label = `série ${position} de ${exerciseName}`;
+  const detailsId = `detalhes-${set.id}`;
+  const shownError = localError ?? error;
+
+  function commit() {
+    const parsedWeight = parseWeight(weight);
+    const parsedReps = parseReps(reps);
+    if (parsedWeight === undefined) return setLocalError("Carga inválida. Use números, como 42,5.");
+    if (parsedReps === undefined) return setLocalError("Repetições inválidas. Use um número inteiro.");
+    setLocalError(parsedReps === null ? "Informe as repetições para salvar a série." : null);
+
+    const nextNotes = notes.trim() || null;
+    if (parsedWeight === set.weightKg && parsedReps === set.reps && nextNotes === set.notes) return;
+    onChange({ ...set, weightKg: parsedWeight, reps: parsedReps, notes: nextNotes });
+  }
+
+  return (
+    <div
+      className="flex flex-col gap-2"
+      data-testid="set-row"
+    >
+      <div className="grid grid-cols-[2rem_1fr_1fr_2.75rem_2.75rem] items-center gap-2">
+        <span className="text-center font-display text-xl leading-none text-stone">{position}</span>
+        <Input
+          aria-label={`Carga em kg, ${label}`}
+          inputMode="decimal"
+          enterKeyHint="next"
+          placeholder="0"
+          value={weight}
+          autoFocus={autoFocus}
+          onChange={(event) => setWeight(event.target.value)}
+          onBlur={commit}
+          aria-invalid={shownError ? true : undefined}
+          className="h-11 px-2 text-center text-lg font-semibold"
+        />
+        <Input
+          aria-label={`Repetições, ${label}`}
+          inputMode="numeric"
+          enterKeyHint="done"
+          placeholder="–"
+          value={reps}
+          onChange={(event) => setReps(event.target.value)}
+          onBlur={commit}
+          aria-invalid={shownError ? true : undefined}
+          className="h-11 px-2 text-center text-lg font-semibold"
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onDuplicate}
+          disabled={set.reps === null}
+          aria-label={`Duplicar ${label}`}
+          title="Duplicar série"
+        >
+          <Copy className="size-4" aria-hidden />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => {
+            setOpen((value) => !value);
+            setConfirming(false);
+          }}
+          aria-expanded={open}
+          aria-controls={detailsId}
+          aria-label={`Mais opções da ${label}`}
+          title="Observação e excluir"
+        >
+          <MoreHorizontal className="size-4" aria-hidden />
+        </Button>
+      </div>
+
+      {set.notes && !open ? <p className="pl-10 text-xs text-stone">“{set.notes}”</p> : null}
+
+      {shownError ? (
+        <p role="alert" className="pl-10 text-xs text-danger">
+          {shownError}
+        </p>
+      ) : null}
+
+      {open ? (
+        <div id={detailsId} className="flex flex-col gap-2 rounded-xl bg-ink p-3">
+          <label className="flex flex-col gap-1 text-xs uppercase tracking-wider text-stone">
+            Observação
+            <Input
+              value={notes}
+              maxLength={200}
+              placeholder="Ex.: pegada fechada, última com ajuda"
+              onChange={(event) => setNotes(event.target.value)}
+              onBlur={commit}
+              className="h-11 text-sm normal-case tracking-normal"
+            />
+          </label>
+          {confirming ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="secondary" size="sm" onClick={() => setConfirming(false)}>
+                Cancelar
+              </Button>
+              <Button type="button" variant="danger" size="sm" onClick={onRemove}>
+                Sim, excluir
+              </Button>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-danger"
+              onClick={() => setConfirming(true)}
+            >
+              Excluir série
+            </Button>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+/** "8-12" → 8. Usado para sugerir as repetições da primeira série. */
+function firstNumber(text: string | null) {
+  const match = text?.match(/\d+/);
+  return match ? Math.min(Number(match[0]), 1000) : null;
+}
+
+/** undefined = inválido; null = vazio. */
+function parseWeight(text: string): number | null | undefined {
+  const value = text.trim().replace(",", ".");
+  if (value === "") return null;
+  if (!/^\d{1,4}(\.\d{0,2})?$/.test(value)) return undefined;
+  return Number(value);
+}
+
+function parseReps(text: string): number | null | undefined {
+  const value = text.trim();
+  if (value === "") return null;
+  if (!/^\d{1,4}$/.test(value) || Number(value) > 1000) return undefined;
+  return Number(value);
+}
+
+function formatWeightInput(value: number | null) {
+  return value === null ? "" : String(value).replace(".", ",");
+}
+
+function volumeOf(sets: LocalSet[]) {
+  return sets.reduce((total, set) => total + (set.reps ?? 0) * (set.weightKg ?? 0), 0);
+}
+
+function formatKg(value: number) {
+  return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} kg`;
+}
