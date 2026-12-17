@@ -449,6 +449,34 @@ export type Database = {
         };
         Relationships: [];
       };
+      session_summaries: {
+        Row: {
+          id: string;
+          user_id: string;
+          workout_id: string | null;
+          workout_name: string;
+          status: string;
+          started_at: string;
+          finished_at: string | null;
+          exercise_count: number;
+          set_count: number;
+          volume_kg: number;
+        };
+        Relationships: [];
+      };
+      exercise_history: {
+        Row: {
+          user_id: string;
+          exercise_id: string;
+          exercise_name: string;
+          muscle_group: string | null;
+          session_count: number;
+          set_count: number;
+          best_weight_kg: number;
+          last_performed_at: string;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };

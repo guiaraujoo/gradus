@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { ChartLine, Dumbbell, House, UserRound } from "lucide-react";
+import { ChartLine, Dumbbell, History, House, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
   { href: "/inicio", label: "Início", icon: House },
   { href: "/treinos", label: "Treinos", icon: Dumbbell },
+  { href: "/historico", label: "Histórico", icon: History },
   { href: "/evolucao", label: "Evolução", icon: ChartLine },
   { href: "/perfil", label: "Perfil", icon: UserRound },
 ] as const;
@@ -36,7 +37,7 @@ function ActiveNavItems() {
 
 function NavItems({ pathname }: { pathname: string | null }) {
   return (
-    <ul className="mx-auto grid max-w-md grid-cols-4">
+    <ul className="mx-auto grid max-w-md grid-cols-5">
       {items.map(({ href, label, icon: Icon }) => {
         const active = pathname !== null && (pathname === href || pathname.startsWith(`${href}/`));
         return (
@@ -45,7 +46,7 @@ function NavItems({ pathname }: { pathname: string | null }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors",
+                "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
                 active ? "text-acid" : "text-stone hover:text-paper",
               )}
             >
