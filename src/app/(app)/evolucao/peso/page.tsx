@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CalendarCheck, Check, ChevronRight } from "lucide-react";
 import { BackLink } from "@/components/back-link";
+import { LineChart } from "@/components/line-chart";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { WEIGH_IN_DAYS } from "@/lib/dates";
@@ -13,7 +14,6 @@ import { PeriodTabs } from "../period-tabs";
 import { TrendBadge, trendOf } from "../trend-badge";
 import { saveBodyWeight } from "./actions";
 import { WeekdayForm } from "./weekday-form";
-import { WeightChart } from "./weight-chart";
 import { WeightForm } from "./weight-form";
 
 export const metadata: Metadata = { title: "Peso corporal" };
@@ -161,8 +161,12 @@ function Evolution({ records }: { records: BodyWeight[] }) {
               : "Registre pelo menos duas pesagens no período para ver o gráfico."}
           </p>
         ) : (
-          <WeightChart
-            points={[...records].reverse().map((record) => ({ date: record.measuredOn, weightKg: record.weightKg }))}
+          <LineChart
+            label="Peso corporal"
+            unit="kg"
+            points={[...records]
+              .reverse()
+              .map((record) => ({ date: record.measuredOn, value: record.weightKg, detail: record.notes ?? undefined }))}
           />
         )}
       </Card>

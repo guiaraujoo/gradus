@@ -5,10 +5,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowRight, Trophy } from "lucide-react";
 import { BackLink } from "@/components/back-link";
+import { LineChart } from "@/components/line-chart";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
-import { formatShortDate } from "@/lib/dates";
+import { dayKey, formatShortDate } from "@/lib/dates";
 import {
   getExerciseProgress,
   parsePeriod,
@@ -18,7 +19,7 @@ import {
   type Period,
   type SessionStat,
 } from "@/lib/data/progress";
-import { formatDelta, formatKg, formatPercent, plural } from "@/lib/utils";
+import { cn, formatDelta, formatKg, formatPercent, plural } from "@/lib/utils";
 import { PeriodTabs } from "../period-tabs";
 import { TrendBadge, trendOf } from "../trend-badge";
 
@@ -71,6 +72,7 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
             </Card>
           ) : (
             <>
+              <ProgressChart data={data} basePath={basePath} period={period} metric={parseMetric(query.grafico)} />
               <Indicators data={data} />
               <Comparison data={data} basePath={basePath} period={period} />
               <SessionList sessions={data.sessions} basePath={basePath} period={period} />
@@ -90,6 +92,78 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
 }
 
 // ---------------------------------------------------------------------------
+
+const METRICS = [
+  { value: "carga", label: "Carga máxima", unit: "kg", pick: (session: SessionStat) => session.topWeightKg },
+  { value: "1rm", label: "1RM estimado", unit: "kg", pick: (session: SessionStat) => session.estimated1rmKg },
+  { value: "volume", label: "Volume", unit: "kg", pick: (session: SessionStat) => session.volumeKg },
+  { value: "reps", label: "Repetições", unit: "reps", pick: (session: SessionStat) => session.totalReps },
+] as const;
+
+type Metric = (typeof METRICS)[number]["value"];
+
+function parseMetric(value: string | string[] | undefined): Metric {
+  return METRICS.some((metric) => metric.value === value) ? (value as Metric) : "carga";
+}
+
+/**
+ * Gráfico de evolução do exercício (F08). Uma medida por vez: carga, 1RM,
+ * volume e repetições têm escalas diferentes e não dividem o mesmo eixo.
+ */
+function ProgressChart({
+  data,
+  basePath,
+  period,
+  metric,
+}: {
+  data: ExerciseProgressDetail;
+  basePath: string;
+  period: Period;
+  metric: Metric;
+}) {
+  const current = METRICS.find((item) => item.value === metric) ?? METRICS[0];
+  const points = [...data.sessions]
+    .reverse()
+    .flatMap((session) => {
+      const value = current.pick(session);
+      return value === null ? [] : [{ date: dayKey(session.startedAt), value, detail: session.workoutName }];
+    });
+
+  return (
+    <section aria-labelledby="grafico-titulo" className="flex flex-col gap-3">
+      <h2 id="grafico-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+        Evolução
+      </h2>
+      <Card className="flex flex-col gap-4 p-4">
+        <nav aria-label="Medida do gráfico" className="flex flex-wrap gap-1.5">
+          {METRICS.map((item) => (
+            <Link
+              key={item.value}
+              href={`${basePath}?periodo=${period}&grafico=${item.value}`}
+              scroll={false}
+              aria-current={item.value === metric ? "page" : undefined}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition-colors",
+                item.value === metric ? "bg-paper text-ink ring-paper" : "text-stone ring-ink-line hover:text-paper",
+              )}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        {points.length < 2 ? (
+          <p className="py-6 text-center text-sm text-stone">
+            {metric === "1rm" && data.sessions.length >= 2
+              ? "O 1RM estimado precisa de séries de 1 a 12 repetições com carga em pelo menos duas sessões."
+              : "Faça este exercício em pelo menos duas sessões no período para ver o gráfico."}
+          </p>
+        ) : (
+          <LineChart key={metric} label={`${current.label} de ${data.name}`} unit={current.unit} points={points} />
+        )}
+      </Card>
+    </section>
+  );
+}
 
 function Indicators({ data }: { data: ExerciseProgressDetail }) {
   const { sessions } = data;

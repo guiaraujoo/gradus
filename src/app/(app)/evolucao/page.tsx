@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChevronRight, Scale } from "lucide-react";
-import { ComingSoon } from "@/components/coming-soon";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { relativeDay } from "@/lib/dates";
@@ -38,7 +37,7 @@ export default function ProgressPage() {
           <ChevronRight className="size-5 text-stone" aria-hidden />
         </Card>
       </Link>
-      <ComingSoon feature="F08" description="Gráficos de evolução da carga por exercício." />
+
     </>
   );
 }
@@ -89,6 +88,7 @@ async function Overview() {
         <h2 id="exercicios-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
           Progressão de carga
         </h2>
+        <p className="-mt-1 text-sm text-stone">Toque num exercício para ver o gráfico e comparar sessões.</p>
         <ul className="flex flex-col gap-2">
           {exercises.map((exercise) => (
             <li key={exercise.exerciseId}>
