@@ -109,7 +109,10 @@ src/
   components/        componentes compartilhados (ui/ = botões, inputs, cards)
   lib/
     supabase/        clientes do Supabase (navegador, servidor e proxy)
+    data/            consultas ao banco usadas pelas páginas (ex.: workouts.ts)
     auth.ts          getCurrentUser() e requireAdmin()
+  types/
+    database.ts      tipos das tabelas do banco (formato do Supabase)
   proxy.ts           renova a sessão e protege as rotas (antigo "middleware")
 supabase/
   migrations/        esquema do banco com RLS
@@ -133,12 +136,26 @@ public/
 
 Todas as tabelas têm **Row Level Security**: cada usuário só acessa os próprios dados. O catálogo geral é editável apenas por administradores. Cargas e pesos são gravados sempre em kg.
 
+### Tipos do banco
+
+`src/types/database.ts` descreve as tabelas para o TypeScript. Sempre que mudar o banco (nova migration), regenere a partir do projeto no Supabase:
+
+```bash
+npx supabase login
+```
+
+```bash
+npx supabase gen types typescript --project-id SEU_PROJECT_REF > src/types/database.ts
+```
+
 ## Observações sobre o Next.js 16
 
 Esta versão traz mudanças importantes. A documentação da versão instalada fica em `node_modules/next/dist/docs/`.
 
 - `middleware.ts` passou a se chamar **`proxy.ts`**.
 - Com **Cache Components** ligado, todo componente que lê cookies (por exemplo, `getCurrentUser()`) precisa ficar dentro de um `<Suspense>`. Veja `src/app/(app)/perfil/page.tsx` como exemplo.
+- Em páginas com parâmetros (`/treinos/[id]`), não faça `await params` direto na página: passe `params` para um componente dentro do `<Suspense>`. Veja `src/app/(app)/treinos/[id]/page.tsx`.
+- Depois de alterar dados numa Server Action, chame `revalidatePath("/(app)", "layout")`. Com o tipo `"layout"`, o caminho precisa incluir o grupo de rotas `(app)`.
 
 ## Deploy na Vercel
 

@@ -21,7 +21,7 @@ async function ProfileDetails() {
         <p className="text-lg font-semibold break-all">{user.email}</p>
       </div>
       {user.role === "admin" ? (
-        <span className="w-fit rounded-full bg-violet/20 px-3 py-1 text-xs font-semibold uppercase text-violet">
+        <span className="w-fit rounded-full bg-violet/20 px-3 py-1 text-xs font-semibold uppercase text-violet-soft">
           Administrador
         </span>
       ) : null}
