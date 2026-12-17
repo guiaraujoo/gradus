@@ -1,0 +1,124 @@
+-- =============================================================================
+-- Gradus — dados iniciais do catálogo geral (F03)
+-- Roda automaticamente no `supabase db reset` (ambiente local).
+-- No projeto hospedado, rode uma vez pelo SQL Editor do Supabase.
+-- É seguro rodar mais de uma vez (on conflict do nothing).
+-- =============================================================================
+
+insert into public.muscle_groups (name) values
+  ('Peito'),
+  ('Costas'),
+  ('Ombros'),
+  ('Bíceps'),
+  ('Tríceps'),
+  ('Antebraço'),
+  ('Quadríceps'),
+  ('Posterior de coxa'),
+  ('Glúteos'),
+  ('Panturrilha'),
+  ('Abdômen'),
+  ('Lombar'),
+  ('Corpo inteiro')
+on conflict (name) do nothing;
+
+insert into public.machines (name, description) values
+  ('Barra livre', 'Barra olímpica ou reta com anilhas'),
+  ('Halteres', 'Pesos livres de mão'),
+  ('Polia / Crossover', 'Estação de cabos com polias ajustáveis'),
+  ('Smith', 'Barra guiada em trilho'),
+  ('Leg press 45°', 'Leg press inclinado'),
+  ('Cadeira extensora', null),
+  ('Mesa / cadeira flexora', null),
+  ('Pulley', 'Puxada alta'),
+  ('Peck deck', 'Voador'),
+  ('Banco reto / inclinado', null),
+  ('Hack', 'Agachamento hack'),
+  ('Cadeira abdutora / adutora', null)
+on conflict (name) do nothing;
+
+-- Exercícios do catálogo geral (owner_id = null)
+with data (name, muscle_group, category, machine) as (
+  values
+    -- Peito
+    ('Supino reto com barra',            'Peito',             'livre',         'Barra livre'),
+    ('Supino inclinado com barra',       'Peito',             'livre',         'Barra livre'),
+    ('Supino reto com halteres',         'Peito',             'livre',         'Halteres'),
+    ('Supino inclinado com halteres',    'Peito',             'livre',         'Halteres'),
+    ('Supino declinado',                 'Peito',             'livre',         'Barra livre'),
+    ('Crucifixo com halteres',           'Peito',             'livre',         'Halteres'),
+    ('Crossover',                        'Peito',             'cabo',          'Polia / Crossover'),
+    ('Voador (peck deck)',               'Peito',             'maquina',       'Peck deck'),
+    ('Flexão de braço',                  'Peito',             'peso_corporal', null),
+    -- Costas
+    ('Puxada frontal',                   'Costas',            'maquina',       'Pulley'),
+    ('Puxada com triângulo',             'Costas',            'maquina',       'Pulley'),
+    ('Barra fixa',                       'Costas',            'peso_corporal', null),
+    ('Remada curvada com barra',         'Costas',            'livre',         'Barra livre'),
+    ('Remada unilateral com halter',     'Costas',            'livre',         'Halteres'),
+    ('Remada baixa',                     'Costas',            'cabo',          'Polia / Crossover'),
+    ('Remada cavalinho',                 'Costas',            'livre',         'Barra livre'),
+    ('Pulldown com corda',               'Costas',            'cabo',          'Polia / Crossover'),
+    -- Ombros
+    ('Desenvolvimento com halteres',     'Ombros',            'livre',         'Halteres'),
+    ('Desenvolvimento com barra',        'Ombros',            'livre',         'Barra livre'),
+    ('Desenvolvimento no Smith',         'Ombros',            'maquina',       'Smith'),
+    ('Elevação lateral',                 'Ombros',            'livre',         'Halteres'),
+    ('Elevação lateral na polia',        'Ombros',            'cabo',          'Polia / Crossover'),
+    ('Elevação frontal',                 'Ombros',            'livre',         'Halteres'),
+    ('Crucifixo inverso',                'Ombros',            'livre',         'Halteres'),
+    ('Face pull',                        'Ombros',            'cabo',          'Polia / Crossover'),
+    ('Encolhimento com halteres',        'Ombros',            'livre',         'Halteres'),
+    -- Bíceps
+    ('Rosca direta com barra',           'Bíceps',            'livre',         'Barra livre'),
+    ('Rosca alternada com halteres',     'Bíceps',            'livre',         'Halteres'),
+    ('Rosca martelo',                    'Bíceps',            'livre',         'Halteres'),
+    ('Rosca Scott',                      'Bíceps',            'livre',         'Barra livre'),
+    ('Rosca concentrada',                'Bíceps',            'livre',         'Halteres'),
+    ('Rosca na polia',                   'Bíceps',            'cabo',          'Polia / Crossover'),
+    -- Tríceps
+    ('Tríceps na polia (barra)',         'Tríceps',           'cabo',          'Polia / Crossover'),
+    ('Tríceps corda',                    'Tríceps',           'cabo',          'Polia / Crossover'),
+    ('Tríceps testa',                    'Tríceps',           'livre',         'Barra livre'),
+    ('Tríceps francês',                  'Tríceps',           'livre',         'Halteres'),
+    ('Mergulho nas paralelas',           'Tríceps',           'peso_corporal', null),
+    ('Supino fechado',                   'Tríceps',           'livre',         'Barra livre'),
+    -- Antebraço
+    ('Rosca de punho',                   'Antebraço',         'livre',         'Barra livre'),
+    -- Quadríceps
+    ('Agachamento livre',                'Quadríceps',        'livre',         'Barra livre'),
+    ('Agachamento no Smith',             'Quadríceps',        'maquina',       'Smith'),
+    ('Agachamento hack',                 'Quadríceps',        'maquina',       'Hack'),
+    ('Leg press 45°',                    'Quadríceps',        'maquina',       'Leg press 45°'),
+    ('Cadeira extensora',                'Quadríceps',        'maquina',       'Cadeira extensora'),
+    ('Afundo',                           'Quadríceps',        'livre',         'Halteres'),
+    ('Agachamento búlgaro',              'Quadríceps',        'livre',         'Halteres'),
+    ('Agachamento goblet',               'Quadríceps',        'livre',         'Halteres'),
+    -- Posterior de coxa
+    ('Mesa flexora',                     'Posterior de coxa', 'maquina',       'Mesa / cadeira flexora'),
+    ('Cadeira flexora',                  'Posterior de coxa', 'maquina',       'Mesa / cadeira flexora'),
+    ('Stiff',                            'Posterior de coxa', 'livre',         'Barra livre'),
+    ('Levantamento terra romeno',        'Posterior de coxa', 'livre',         'Barra livre'),
+    -- Glúteos
+    ('Elevação pélvica',                 'Glúteos',           'livre',         'Barra livre'),
+    ('Cadeira abdutora',                 'Glúteos',           'maquina',       'Cadeira abdutora / adutora'),
+    ('Coice na polia',                   'Glúteos',           'cabo',          'Polia / Crossover'),
+    ('Cadeira adutora',                  'Quadríceps',        'maquina',       'Cadeira abdutora / adutora'),
+    -- Panturrilha
+    ('Panturrilha em pé',                'Panturrilha',       'maquina',       null),
+    ('Panturrilha sentado',              'Panturrilha',       'maquina',       null),
+    ('Panturrilha no leg press',         'Panturrilha',       'maquina',       'Leg press 45°'),
+    -- Abdômen e lombar
+    ('Abdominal supra',                  'Abdômen',           'peso_corporal', null),
+    ('Abdominal na polia',               'Abdômen',           'cabo',          'Polia / Crossover'),
+    ('Elevação de pernas',               'Abdômen',           'peso_corporal', null),
+    ('Prancha',                          'Abdômen',           'peso_corporal', null),
+    ('Extensão lombar (banco romano)',   'Lombar',            'peso_corporal', null),
+    -- Corpo inteiro
+    ('Levantamento terra',               'Corpo inteiro',     'livre',         'Barra livre')
+)
+insert into public.exercises (name, muscle_group_id, category, machine_id)
+select d.name, mg.id, d.category, m.id
+from data d
+join public.muscle_groups mg on mg.name = d.muscle_group
+left join public.machines m on m.name = d.machine
+on conflict do nothing;

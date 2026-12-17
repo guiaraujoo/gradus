@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+/*
+ * Identidade visual do Gradus (seção 4 da documentação)
+ * Primária  #171717 — fundos escuros, menus
+ * Secundária #B9F451 — verde ácido: ações e progresso
+ * Terciária #8064A2 — etiquetas, gráficos
+ * Apoio     #77776F — divisórias, textos secundários
+ * Fundo     #F1EFE8 — áreas claras
+ */
+@theme {
+  --color-ink: #171717;
+  --color-ink-soft: #222222;
+  --color-ink-line: #2e2e2c;
+  --color-acid: #b9f451;
+  --color-acid-dark: #9fd63a;
+  --color-violet: #8064a2;
+  --color-stone: #77776f;
+  --color-paper: #f1efe8;
+  --color-danger: #ff5c4d;
+
+  --font-display: var(--font-anton), "Arial Narrow", sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+/* Inputs numéricos sem setas: o registro de carga usa teclado numérico */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}

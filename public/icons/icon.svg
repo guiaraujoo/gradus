@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#171717"/>
+  <!-- Degraus ascendentes: "gradus" = degrau, progressão -->
+  <rect x="112" y="300" width="80" height="100" rx="10" fill="#B9F451" opacity="0.45"/>
+  <rect x="216" y="220" width="80" height="180" rx="10" fill="#B9F451" opacity="0.7"/>
+  <rect x="320" y="112" width="80" height="288" rx="10" fill="#B9F451"/>
+</svg>

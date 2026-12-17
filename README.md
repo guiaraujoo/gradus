@@ -1,0 +1,147 @@
+# Gradus
+
+Sistema web (PWA, mobile-first) para registrar treinos de musculação e acompanhar a progressão de carga.
+
+**Desenvolvedores:** Brenda Paiva e Guilherme Araújo
+
+## Stack
+
+| Camada | Tecnologia |
+|---|---|
+| Front-end e back-end | [Next.js 16](https://nextjs.org) (App Router, Server Actions, Cache Components) + TypeScript |
+| Estilo | Tailwind CSS 4 + componentes próprios no padrão shadcn/ui (`src/components/ui`) |
+| Banco e autenticação | [Supabase](https://supabase.com) (PostgreSQL + Auth + Row Level Security) |
+| Validação | Zod |
+| Ícones | lucide-react |
+| PWA | Manifest do Next.js + service worker próprio (`public/sw.js`) |
+| Hospedagem | Vercel |
+
+## Como rodar localmente
+
+### 1. Pré-requisitos
+
+- Node.js 20.9 ou mais recente
+- Um projeto criado em [supabase.com](https://supabase.com) (o plano gratuito serve)
+
+### 2. Instalar as dependências
+
+```bash
+npm install
+```
+
+### 3. Configurar as variáveis de ambiente
+
+```bash
+cp .env.example .env.local
+```
+
+Preencha `.env.local` com os dados de **Supabase > Project Settings > API**:
+
+- `NEXT_PUBLIC_SUPABASE_URL`: a URL do projeto
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: a *publishable key* (a chave `anon` antiga também funciona)
+
+### 4. Criar as tabelas no Supabase
+
+Escolha **uma** das opções:
+
+**a) Pelo painel (mais simples):** no Supabase, abra o **SQL Editor** e rode, nesta ordem:
+
+1. `supabase/migrations/20261217000000_schema_inicial.sql`
+2. `supabase/seed.sql` (catálogo inicial de exercícios)
+
+**b) Pela CLI do Supabase:**
+
+```bash
+npx supabase login
+npx supabase link --project-ref SEU_PROJECT_REF
+npx supabase db push
+```
+
+Depois rode o `supabase/seed.sql` pelo SQL Editor.
+
+### 5. Configurar a autenticação no Supabase
+
+Em **Authentication > URL Configuration**:
+
+- **Site URL:** `http://localhost:3000` (em produção, a URL da Vercel)
+- **Redirect URLs:** adicione `http://localhost:3000/**` e, depois, `https://SEU-APP.vercel.app/**`
+
+> Para testar mais rápido, dá para desligar a confirmação de e-mail em **Authentication > Sign In / Providers > Email > Confirm email**.
+
+### 6. Rodar
+
+```bash
+npm run dev
+```
+
+Abra [http://localhost:3000](http://localhost:3000). Para testar no celular, use o IP do computador na mesma rede Wi-Fi (por exemplo, `http://192.168.0.10:3000`).
+
+### Tornar um usuário administrador
+
+Por segurança, o próprio usuário não consegue alterar o seu papel. Rode no SQL Editor:
+
+```sql
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'seu@email.com');
+```
+
+## Scripts
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Servidor de desenvolvimento |
+| `npm run build` | Build de produção |
+| `npm start` | Roda o build de produção |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Gera os tipos de rota do Next.js e checa o TypeScript |
+
+## Estrutura de pastas
+
+```
+src/
+  app/
+    (auth)/          login, cadastro e Server Actions de autenticação
+    (app)/           área logada: início, treinos, evolução, perfil (com menu inferior)
+    auth/confirm/    destino do link de confirmação de e-mail
+    offline/         página exibida sem conexão (PWA)
+    manifest.ts      manifesto do PWA
+    globals.css      tema: cores e fontes da identidade visual
+  components/        componentes compartilhados (ui/ = botões, inputs, cards)
+  lib/
+    supabase/        clientes do Supabase (navegador, servidor e proxy)
+    auth.ts          getCurrentUser() e requireAdmin()
+  proxy.ts           renova a sessão e protege as rotas (antigo "middleware")
+supabase/
+  migrations/        esquema do banco com RLS
+  seed.sql           catálogo inicial (grupos musculares, máquinas, exercícios)
+public/
+  sw.js              service worker
+  icons/             ícones do app
+```
+
+## Banco de dados
+
+| Tabela | Funcionalidade |
+|---|---|
+| `profiles` | Perfil e papel do usuário (F01, F09) |
+| `muscle_groups`, `machines`, `exercises` | Catálogo geral e exercícios personalizados (F03, F14) |
+| `workouts`, `workout_exercises` | Treinos montados pelo usuário (F02) |
+| `workout_sessions`, `session_sets` | Sessões e séries registradas (F04, F05, F06) |
+| `last_exercise_performance` (view) | Última execução de cada exercício (F11) |
+| `cardio_sessions`, `cardio_intervals` | Cardio e variações de intensidade (F12) |
+| `body_weights` | Peso corporal (F13) |
+
+Todas as tabelas têm **Row Level Security**: cada usuário só acessa os próprios dados. O catálogo geral é editável apenas por administradores. Cargas e pesos são gravados sempre em kg.
+
+## Observações sobre o Next.js 16
+
+Esta versão traz mudanças importantes. A documentação da versão instalada fica em `node_modules/next/dist/docs/`.
+
+- `middleware.ts` passou a se chamar **`proxy.ts`**.
+- Com **Cache Components** ligado, todo componente que lê cookies (por exemplo, `getCurrentUser()`) precisa ficar dentro de um `<Suspense>`. Veja `src/app/(app)/perfil/page.tsx` como exemplo.
+
+## Deploy na Vercel
+
+1. Importe o repositório na Vercel.
+2. Adicione as variáveis `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+3. Adicione a URL da Vercel nas *Redirect URLs* do Supabase (passo 5).
