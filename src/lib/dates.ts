@@ -1,0 +1,68 @@
+/*
+ * Datas no fuso do usuário. O servidor (Vercel) roda em UTC, então "hoje" e
+ * "esta semana" precisam ser calculados no fuso de Brasília. Quando houver
+ * preferência de fuso no perfil, basta trocar esta constante por ela.
+ */
+export const TIME_ZONE = "America/Sao_Paulo";
+
+const dayKeyFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** "2026-12-17" no fuso local. */
+export function dayKey(date: Date | string) {
+  return dayKeyFormat.format(new Date(date));
+}
+
+/** Diferença em dias de calendário (fuso local) entre duas datas. */
+function daysBetween(fromKey: string, toKey: string) {
+  return Math.round((Date.parse(toKey) - Date.parse(fromKey)) / 86_400_000);
+}
+
+/**
+ * Os 7 dias (segunda a domingo) da semana de `now`, no fuso local,
+ * e o instante UTC em que a semana começou (meia-noite de segunda).
+ */
+export function currentWeek(now: Date) {
+  const todayKey = dayKey(now);
+  const today = new Date(`${todayKey}T12:00:00Z`);
+  const weekday = (today.getUTCDay() + 6) % 7; // 0 = segunda
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(today);
+    day.setUTCDate(today.getUTCDate() - weekday + index);
+    return day.toISOString().slice(0, 10);
+  });
+  // Brasília não tem horário de verão desde 2019: UTC-3 fixo
+  const startsAt = new Date(`${days[0]}T00:00:00-03:00`);
+  return { days, todayKey, startsAt };
+}
+
+const shortDate = new Intl.DateTimeFormat("pt-BR", { timeZone: TIME_ZONE, day: "numeric", month: "short" });
+const time = new Intl.DateTimeFormat("pt-BR", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" });
+
+/** "hoje", "ontem", "há 3 dias" ou "12 de dez." */
+export function relativeDay(date: Date | string, now: Date) {
+  const diff = daysBetween(dayKey(date), dayKey(now));
+  if (diff <= 0) return "hoje";
+  if (diff === 1) return "ontem";
+  if (diff < 7) return `há ${diff} dias`;
+  return shortDate.format(new Date(date));
+}
+
+export function formatTime(date: Date | string) {
+  return time.format(new Date(date));
+}
+
+/** Duração entre dois instantes: "52 min" ou "1h 05". */
+export function formatDuration(start: string, end: string) {
+  const minutes = Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 60_000));
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
+const WEEKDAY_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
+const WEEKDAY_NAMES = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
+export { WEEKDAY_LETTERS, WEEKDAY_NAMES };
