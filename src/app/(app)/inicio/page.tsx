@@ -251,9 +251,15 @@ function Stats({ data }: { data: Dashboard }) {
 function RecentActivity({ activities, now }: { activities: Activity[]; now: Date }) {
   return (
     <section aria-labelledby="atividades-titulo" className="flex flex-col gap-3">
-      <h2 id="atividades-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
-        Atividades recentes
-      </h2>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="atividades-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+          Atividades recentes
+        </h2>
+        <Link href="/historico" className="inline-flex items-center gap-1 text-sm font-semibold text-acid hover:underline">
+          Ver histórico
+          <ArrowRight className="size-4" aria-hidden />
+        </Link>
+      </div>
       {activities.length === 0 ? (
         <Card className="py-6 text-center text-stone">Seus treinos finalizados aparecem aqui.</Card>
       ) : (

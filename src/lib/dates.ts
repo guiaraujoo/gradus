@@ -63,6 +63,47 @@ export function formatDuration(start: string, end: string) {
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
+const monthFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: TIME_ZONE, month: "long", year: "numeric" });
+const weekdayShort = new Intl.DateTimeFormat("pt-BR", { timeZone: TIME_ZONE, weekday: "short" });
+const longDate = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: TIME_ZONE,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** "2026-12", para agrupar por mês no fuso local. */
+export function monthKey(date: Date | string) {
+  return dayKey(date).slice(0, 7);
+}
+
+/** "Dezembro de 2026" */
+export function monthLabel(date: Date | string) {
+  const label = monthFormat.format(new Date(date));
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** Dia do mês e dia da semana abreviado: { day: "17", weekday: "qui" } */
+export function dayParts(date: Date | string) {
+  return {
+    day: String(Number(dayKey(date).slice(8, 10))),
+    weekday: weekdayShort.format(new Date(date)).replace(".", ""),
+  };
+}
+
+const mediumDate = new Intl.DateTimeFormat("pt-BR", { timeZone: TIME_ZONE, day: "numeric", month: "long", year: "numeric" });
+
+/** "17 de dezembro de 2026" */
+export function formatDate(date: Date | string) {
+  return mediumDate.format(new Date(date));
+}
+
+/** "quinta-feira, 17 de dezembro de 2026" */
+export function formatLongDate(date: Date | string) {
+  return longDate.format(new Date(date));
+}
+
 const WEEKDAY_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const WEEKDAY_NAMES = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
 export { WEEKDAY_LETTERS, WEEKDAY_NAMES };

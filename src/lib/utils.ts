@@ -23,3 +23,15 @@ export function randomId() {
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
+
+const kgFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+
+/** 1425 → "1.425 kg"; 42.5 → "42,5 kg" */
+export function formatKg(value: number) {
+  return `${kgFormat.format(value)} kg`;
+}
+
+/** "1 série", "3 séries" */
+export function plural(count: number, singular: string, pluralForm = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}

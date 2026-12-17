@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { SessionExercise } from "@/lib/data/sessions";
-import { cn, randomId } from "@/lib/utils";
+import { cn, formatKg, randomId } from "@/lib/utils";
 import {
   deleteSessionSet,
   discardSession,
@@ -298,6 +298,7 @@ export function SessionLogger({ sessionId, inProgress, exercises: initialExercis
             <li key={exercise.exerciseId}>
               <ExerciseCard
                 index={index}
+                markOutside={exercises.some((item) => item.inWorkout)}
                 exercise={exercise}
                 restoreKey={restoreKey}
                 errors={errors}
@@ -387,6 +388,8 @@ function SyncBadge({ status, pendingCount, onRetry }: { status: SyncStatus; pend
 
 type ExerciseCardProps = {
   index: number;
+  /** Marca exercícios que não estão no treino (só faz sentido se algum está). */
+  markOutside: boolean;
   exercise: LocalExercise;
   restoreKey: number;
   errors: Record<string, string>;
@@ -399,6 +402,7 @@ type ExerciseCardProps = {
 
 function ExerciseCard({
   index,
+  markOutside,
   exercise,
   restoreKey,
   errors,
@@ -433,7 +437,9 @@ function ExerciseCard({
               exercise.muscleGroup,
               exercise.inWorkout
                 ? `Meta ${exercise.targetSets ?? "–"} × ${exercise.targetReps ?? "–"}`
-                : "Fora do treino",
+                : markOutside
+                  ? "Fora do treino"
+                  : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -650,8 +656,4 @@ function formatWeightInput(value: number | null) {
 
 function volumeOf(sets: LocalSet[]) {
   return sets.reduce((total, set) => total + (set.reps ?? 0) * (set.weightKg ?? 0), 0);
-}
-
-function formatKg(value: number) {
-  return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} kg`;
 }
