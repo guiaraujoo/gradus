@@ -20,6 +20,7 @@ export function LoginForm() {
         autoComplete="email"
         inputMode="email"
         placeholder="voce@email.com"
+        defaultValue={state.values?.email}
         errors={state.fieldErrors?.email}
         required
       />

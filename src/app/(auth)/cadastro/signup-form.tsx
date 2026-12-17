@@ -22,6 +22,7 @@ export function SignupForm() {
         label="Nome"
         name="name"
         autoComplete="name"
+        defaultValue={state.values?.name}
         errors={state.fieldErrors?.name}
         required
       />
@@ -32,6 +33,7 @@ export function SignupForm() {
         autoComplete="email"
         inputMode="email"
         placeholder="voce@email.com"
+        defaultValue={state.values?.email}
         errors={state.fieldErrors?.email}
         required
       />

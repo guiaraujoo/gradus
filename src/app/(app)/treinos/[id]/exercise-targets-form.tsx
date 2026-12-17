@@ -58,7 +58,7 @@ export function ExerciseTargetsForm({ workoutExerciseId, exerciseName, targetSet
             min={1}
             max={20}
             placeholder="3"
-            defaultValue={targetSets ?? ""}
+            defaultValue={state.values?.targetSets ?? targetSets ?? ""}
             onBlur={saveIfChanged}
             aria-label={`Séries de ${exerciseName}`}
             aria-invalid={state.fieldErrors?.targetSets ? true : undefined}
@@ -75,7 +75,7 @@ export function ExerciseTargetsForm({ workoutExerciseId, exerciseName, targetSet
             inputMode="text"
             maxLength={20}
             placeholder="8-12"
-            defaultValue={targetReps ?? ""}
+            defaultValue={state.values?.targetReps ?? targetReps ?? ""}
             onBlur={saveIfChanged}
             aria-label={`Repetições de ${exerciseName}`}
             aria-invalid={state.fieldErrors?.targetReps ? true : undefined}

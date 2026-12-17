@@ -47,7 +47,10 @@ Escolha **uma** das opções:
 **a) Pelo painel (mais simples):** no Supabase, abra o **SQL Editor** e rode, nesta ordem:
 
 1. `supabase/migrations/20261217000000_schema_inicial.sql`
-2. `supabase/seed.sql` (catálogo inicial de exercícios)
+2. `supabase/migrations/20261218000000_catalogo_somente_admin.sql`
+3. `supabase/seed.sql` (catálogo inicial de exercícios)
+
+> Sempre que surgir um arquivo novo em `supabase/migrations/`, rode-o no SQL Editor, na ordem do nome (data).
 
 **b) Pela CLI do Supabase:**
 
@@ -75,6 +78,14 @@ npm run dev
 ```
 
 Abra [http://localhost:3000](http://localhost:3000). Para testar no celular, use o IP do computador na mesma rede Wi-Fi (por exemplo, `http://192.168.0.10:3000`).
+
+### Área administrativa (F14)
+
+Administradores veem o atalho **Área administrativa** na tela **Perfil** (ou acessam `/admin`). Lá é possível cadastrar, editar e excluir **exercícios** e **máquinas** do catálogo usado por todos os usuários.
+
+- Usuários comuns que tentam abrir `/admin` são redirecionados para o início, e o banco (RLS) recusa qualquer alteração no catálogo feita por eles.
+- Excluir um exercício que já foi usado em treinos não apaga o histórico: ele é **arquivado** (some do catálogo, continua no histórico) e pode ser reativado.
+- Excluir uma máquina mantém os exercícios ligados a ela, apenas sem máquina.
 
 ### Tornar um usuário administrador
 
@@ -127,14 +138,14 @@ public/
 | Tabela | Funcionalidade |
 |---|---|
 | `profiles` | Perfil e papel do usuário (F01, F09) |
-| `muscle_groups`, `machines`, `exercises` | Catálogo geral e exercícios personalizados (F03, F14) |
+| `muscle_groups`, `machines`, `exercises` | Catálogo geral, gerenciado pela administração (F14) |
 | `workouts`, `workout_exercises` | Treinos montados pelo usuário (F02) |
 | `workout_sessions`, `session_sets` | Sessões e séries registradas (F04, F05, F06) |
 | `last_exercise_performance` (view) | Última execução de cada exercício (F11) |
 | `cardio_sessions`, `cardio_intervals` | Cardio e variações de intensidade (F12) |
 | `body_weights` | Peso corporal (F13) |
 
-Todas as tabelas têm **Row Level Security**: cada usuário só acessa os próprios dados. O catálogo geral é editável apenas por administradores. Cargas e pesos são gravados sempre em kg.
+Todas as tabelas têm **Row Level Security**: cada usuário só acessa os próprios dados. O catálogo é editável apenas por administradores (a F03, de exercícios personalizados, foi descartada). Cargas e pesos são gravados sempre em kg.
 
 ### Tipos do banco
 

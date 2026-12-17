@@ -16,6 +16,8 @@ export type FormState = {
   error?: string;
   fieldErrors?: Record<string, string[] | undefined>;
   savedAt?: number;
+  /** Valores enviados, para o formulário não ser limpo após um erro. */
+  values?: Record<string, string>;
 };
 
 const idSchema = z.uuid("Identificador inválido.");
@@ -100,9 +102,10 @@ async function swapPosition(
 // ---------------------------------------------------------------------------
 
 export async function createWorkout(_prev: FormState, formData: FormData): Promise<FormState> {
-  const parsed = workoutSchema.safeParse(fieldsFrom(formData, ["name", "description"]));
+  const values = fieldsFrom(formData, ["name", "description"]);
+  const parsed = workoutSchema.safeParse(values);
   if (!parsed.success) {
-    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
   }
 
   const user = await getCurrentUser();
@@ -121,7 +124,7 @@ export async function createWorkout(_prev: FormState, formData: FormData): Promi
     .single();
 
   if (error || !data) {
-    return { error: "Não foi possível criar o treino. Tente novamente." };
+    return { error: "Não foi possível criar o treino. Tente novamente.", values };
   }
 
   refreshWorkoutPages();
@@ -134,16 +137,17 @@ export async function updateWorkout(
   formData: FormData,
 ): Promise<FormState> {
   const id = idSchema.parse(workoutId);
-  const parsed = workoutSchema.safeParse(fieldsFrom(formData, ["name", "description"]));
+  const values = fieldsFrom(formData, ["name", "description"]);
+  const parsed = workoutSchema.safeParse(values);
   if (!parsed.success) {
-    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
   }
 
   const supabase = await createClient();
   const { error } = await supabase.from("workouts").update(parsed.data).eq("id", id);
 
   if (error) {
-    return { error: "Não foi possível salvar as alterações. Tente novamente." };
+    return { error: "Não foi possível salvar as alterações. Tente novamente.", values };
   }
 
   refreshWorkoutPages();
@@ -239,9 +243,10 @@ export async function updateWorkoutExerciseTargets(
   formData: FormData,
 ): Promise<FormState> {
   const id = idSchema.parse(workoutExerciseId);
-  const parsed = targetsSchema.safeParse(fieldsFrom(formData, ["targetSets", "targetReps"]));
+  const values = fieldsFrom(formData, ["targetSets", "targetReps"]);
+  const parsed = targetsSchema.safeParse(values);
   if (!parsed.success) {
-    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
   }
 
   const supabase = await createClient();
@@ -250,10 +255,10 @@ export async function updateWorkoutExerciseTargets(
     .update({ target_sets: parsed.data.targetSets, target_reps: parsed.data.targetReps })
     .eq("id", id);
 
-  if (error) return { error: "Não foi possível salvar." };
+  if (error) return { error: "Não foi possível salvar.", values };
 
   refreshWorkoutPages();
-  return { savedAt: Date.now() };
+  return { savedAt: Date.now(), values };
 }
 
 export async function removeWorkoutExercise(workoutExerciseId: string) {
