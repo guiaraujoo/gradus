@@ -202,7 +202,7 @@ function Stats({ data }: { data: Dashboard }) {
   const { stats, now } = data;
   const delta = stats.bodyWeightDeltaKg;
 
-  const tiles = [
+  const tiles: { label: string; value: string; detail: string; href?: string; linkLabel?: string }[] = [
     {
       label: "Volume na semana",
       value: stats.volumeThisWeekKg > 0 ? `${new Intl.NumberFormat("pt-BR").format(stats.volumeThisWeekKg)} kg` : "—",
@@ -215,6 +215,8 @@ function Stats({ data }: { data: Dashboard }) {
     },
     {
       label: "Peso corporal",
+      href: "/evolucao/peso",
+      linkLabel: stats.bodyWeightKg !== null ? "Registrar pesagem" : "Registrar peso",
       value:
         stats.bodyWeightKg !== null
           ? `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(stats.bodyWeightKg)} kg`
@@ -241,6 +243,14 @@ function Stats({ data }: { data: Dashboard }) {
             <dt className="text-xs font-medium text-stone">{tile.label}</dt>
             <dd className="font-display text-4xl leading-none">{tile.value}</dd>
             <dd className="text-xs text-stone">{tile.detail}</dd>
+            {tile.href ? (
+              <dd>
+                <Link href={tile.href} className="inline-flex items-center gap-1 text-xs font-semibold text-acid hover:underline">
+                  {tile.linkLabel}
+                  <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </dd>
+            ) : null}
           </Card>
         ))}
       </dl>

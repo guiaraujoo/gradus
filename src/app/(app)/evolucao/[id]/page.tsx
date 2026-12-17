@@ -10,7 +10,6 @@ import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { formatShortDate } from "@/lib/dates";
 import {
-  PERIODS,
   getExerciseProgress,
   parsePeriod,
   trendBetween,
@@ -19,7 +18,8 @@ import {
   type Period,
   type SessionStat,
 } from "@/lib/data/progress";
-import { cn, formatDelta, formatKg, formatPercent, plural } from "@/lib/utils";
+import { formatDelta, formatKg, formatPercent, plural } from "@/lib/utils";
+import { PeriodTabs } from "../period-tabs";
 import { TrendBadge, trendOf } from "../trend-badge";
 
 export const metadata: Metadata = { title: "Progressão do exercício" };
@@ -86,27 +86,6 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
         </>
       )}
     </>
-  );
-}
-
-function PeriodTabs({ basePath, active }: { basePath: string; active: Period }) {
-  return (
-    <nav aria-label="Período" className="grid grid-cols-4 gap-1 rounded-xl bg-ink-soft p-1 ring-1 ring-ink-line">
-      {PERIODS.map((period) => (
-        <Link
-          key={period.value}
-          href={`${basePath}?periodo=${period.value}`}
-          scroll={false}
-          aria-current={period.value === active ? "page" : undefined}
-          className={cn(
-            "flex h-9 items-center justify-center rounded-lg text-sm font-semibold transition-colors",
-            period.value === active ? "bg-acid text-ink" : "text-stone hover:text-paper",
-          )}
-        >
-          {period.label}
-        </Link>
-      ))}
-    </nav>
   );
 }
 
