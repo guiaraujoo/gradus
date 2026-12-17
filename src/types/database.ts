@@ -464,6 +464,22 @@ export type Database = {
         };
         Relationships: [];
       };
+      exercise_session_stats: {
+        Row: {
+          user_id: string;
+          exercise_id: string;
+          session_id: string;
+          workout_name: string;
+          started_at: string;
+          set_count: number;
+          total_reps: number;
+          top_weight_kg: number;
+          volume_kg: number;
+          estimated_1rm_kg: number | null;
+          recency: number;
+        };
+        Relationships: [];
+      };
       exercise_history: {
         Row: {
           user_id: string;

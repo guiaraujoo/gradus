@@ -49,7 +49,8 @@ Escolha **uma** das opções:
 1. `supabase/migrations/20261217000000_schema_inicial.sql`
 2. `supabase/migrations/20261218000000_catalogo_somente_admin.sql`
 3. `supabase/migrations/20261219000000_historico.sql`
-4. `supabase/seed.sql` (catálogo inicial de exercícios)
+4. `supabase/migrations/20261220000000_progressao.sql`
+5. `supabase/seed.sql` (catálogo inicial de exercícios)
 
 > Sempre que surgir um arquivo novo em `supabase/migrations/`, rode-o no SQL Editor, na ordem do nome (data).
 
@@ -143,6 +144,7 @@ public/
 | `workouts`, `workout_exercises` | Treinos montados pelo usuário (F02) |
 | `workout_sessions`, `session_sets` | Sessões e séries registradas (F04, F05, F06) |
 | `session_summaries`, `exercise_history` (views) | Totais do histórico por sessão e por exercício (F05) |
+| `exercise_session_stats` (view) | Carga máxima, volume e 1RM estimado de cada exercício por sessão (F06) |
 | `last_exercise_performance` (view) | Última execução de cada exercício (F11) |
 | `cardio_sessions`, `cardio_intervals` | Cardio e variações de intensidade (F12) |
 | `body_weights` | Peso corporal (F13) |
