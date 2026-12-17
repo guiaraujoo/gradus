@@ -1,39 +1,318 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
-import { ComingSoon } from "@/components/coming-soon";
-import { PageHeader } from "@/components/page-header";
-import { getCurrentUser } from "@/lib/auth";
+import { ArrowRight, Check, Dumbbell, HeartPulse, Play, Plus } from "lucide-react";
+import { SubmitButton } from "@/components/submit-button";
+import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { WEEKDAY_LETTERS, WEEKDAY_NAMES, formatDuration, formatTime, relativeDay } from "@/lib/dates";
+import { getDashboard, type Activity, type Dashboard } from "@/lib/data/dashboard";
+import type { WorkoutSummary } from "@/lib/data/workouts";
+import { cn } from "@/lib/utils";
+import { startSession } from "../sessoes/actions";
 
 export const metadata: Metadata = { title: "Início" };
 
-async function Greeting() {
-  const user = await getCurrentUser();
-  const firstName = user.name.split(" ")[0] || "atleta";
-  return <span className="text-acid">{firstName}.</span>;
-}
-
 export default function DashboardPage() {
   return (
-    <>
-      <PageHeader
-        eyebrow="Dashboard"
-        title={
-          <>
-            Fala,
-            <br />
-            <Suspense fallback={<span className="text-acid">…</span>}>
-              <Greeting />
-            </Suspense>
-          </>
-        }
-      >
-        <p className="text-stone">Escolha o treino de hoje e registre cada série.</p>
-      </PageHeader>
+    <Suspense fallback={<DashboardSkeleton />}>
+      <DashboardContent />
+    </Suspense>
+  );
+}
 
-      <ComingSoon
-        feature="F07"
-        description="Aqui vão aparecer seus treinos cadastrados, as atividades recentes e os indicadores de desempenho."
-      />
+async function DashboardContent() {
+  const data = await getDashboard();
+
+  return (
+    <>
+      <header className="flex flex-col gap-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-acid">Dashboard</p>
+        <h1 className="font-display text-5xl uppercase leading-[0.9]">
+          Fala,
+          <br />
+          <span className="text-acid">{data.firstName}.</span>
+        </h1>
+      </header>
+
+      {data.activeSession ? <ActiveSessionBanner session={data.activeSession} /> : null}
+
+      <WeekStrip week={data.week} sessionsThisWeek={data.stats.sessionsThisWeek} />
+
+      <TodayWorkouts data={data} />
+
+      <Stats data={data} />
+
+      <RecentActivity activities={data.activities} now={data.now} />
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function ActiveSessionBanner({ session }: { session: NonNullable<Dashboard["activeSession"]> }) {
+  return (
+    <Link
+      href={`/sessoes/${session.id}`}
+      className="flex items-center gap-4 rounded-2xl bg-acid p-4 text-ink hover:bg-acid-dark"
+    >
+      <span className="relative flex size-3 shrink-0" aria-hidden>
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-ink opacity-40" />
+        <span className="relative inline-flex size-3 rounded-full bg-ink" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-semibold uppercase tracking-wider">Treino em andamento</span>
+        <span className="block truncate font-display text-2xl uppercase leading-tight">{session.workoutName}</span>
+        <span className="block text-sm">Começou às {formatTime(session.startedAt)}</span>
+      </span>
+      <span className="flex items-center gap-1 font-semibold">
+        Continuar <ArrowRight className="size-5" aria-hidden />
+      </span>
+    </Link>
+  );
+}
+
+function WeekStrip({ week, sessionsThisWeek }: { week: Dashboard["week"]; sessionsThisWeek: number }) {
+  const trained = new Set(week.trainedDays);
+  const activeDays = week.days.filter((day) => trained.has(day)).length;
+
+  return (
+    <section aria-labelledby="semana-titulo" className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between">
+        <h2 id="semana-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+          Esta semana
+        </h2>
+        <p className="text-sm text-stone">
+          {activeDays} {activeDays === 1 ? "dia ativo" : "dias ativos"} · {sessionsThisWeek}{" "}
+          {sessionsThisWeek === 1 ? "treino" : "treinos"}
+        </p>
+      </div>
+      <ol className="grid grid-cols-7 gap-1.5">
+        {week.days.map((day, index) => {
+          const done = trained.has(day);
+          const isToday = day === week.todayKey;
+          const isFuture = day > week.todayKey;
+          return (
+            <li
+              key={day}
+              aria-label={`${WEEKDAY_NAMES[index]}${isToday ? " (hoje)" : ""}: ${done ? "treinou" : isFuture ? "ainda não chegou" : "sem treino"}`}
+              className={cn(
+                "flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold",
+                done ? "bg-acid text-ink" : "bg-ink-soft text-stone ring-1 ring-ink-line",
+                isToday && !done && "ring-2 ring-paper text-paper",
+                isFuture && "opacity-50",
+              )}
+            >
+              <span aria-hidden>{WEEKDAY_LETTERS[index]}</span>
+              <span aria-hidden className="flex h-4 items-center">
+                {done ? <Check className="size-4" strokeWidth={3} /> : <span className="size-1.5 rounded-full bg-current opacity-50" />}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function TodayWorkouts({ data }: { data: Dashboard }) {
+  if (data.workouts.length === 0) {
+    return (
+      <Card className="flex flex-col items-center gap-3 py-8 text-center">
+        <Dumbbell className="size-10 text-acid" aria-hidden />
+        <p className="font-display text-2xl uppercase">Monte seu primeiro treino</p>
+        <p className="text-stone">Crie um treino e adicione os exercícios para começar a registrar.</p>
+        <Link href="/treinos/novo" className={cn(buttonVariants(), "mt-2 w-full")}>
+          <Plus className="size-5" aria-hidden />
+          Novo treino
+        </Link>
+      </Card>
+    );
+  }
+
+  const suggested = data.workouts.find((workout) => workout.id === data.suggestedWorkoutId) ?? data.workouts[0];
+  const others = data.workouts.filter((workout) => workout.id !== suggested.id);
+  const blocked = data.activeSession !== null;
+
+  return (
+    <section aria-labelledby="hoje-titulo" className="flex flex-col gap-3">
+      <h2 id="hoje-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+        Treino de hoje
+      </h2>
+
+      <Card className="flex flex-col gap-4 ring-acid/50">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-semibold uppercase tracking-wider text-acid">Próximo da sequência</span>
+          <Link href={`/treinos/${suggested.id}`} className="font-display text-3xl uppercase leading-none hover:underline">
+            {suggested.name}
+          </Link>
+          <WorkoutMeta workout={suggested} />
+        </div>
+        <StartButton workout={suggested} blocked={blocked} primary />
+      </Card>
+
+      {others.length > 0 ? (
+        <ul className="flex flex-col gap-2" aria-label="Outros treinos">
+          {others.map((workout) => (
+            <li key={workout.id}>
+              <Card className="flex items-center gap-3 p-4">
+                <Link href={`/treinos/${workout.id}`} className="min-w-0 flex-1">
+                  <span className="block truncate font-display text-xl uppercase leading-tight">{workout.name}</span>
+                  <WorkoutMeta workout={workout} />
+                </Link>
+                <StartButton workout={workout} blocked={blocked} />
+              </Card>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+function WorkoutMeta({ workout }: { workout: WorkoutSummary }) {
+  const parts = [
+    workout.exerciseCount === 0
+      ? "Sem exercícios"
+      : `${workout.exerciseCount} ${workout.exerciseCount === 1 ? "exercício" : "exercícios"}`,
+    workout.muscleGroups.slice(0, 3).join(", "),
+  ].filter(Boolean);
+  return <span className="block truncate text-sm text-stone">{parts.join(" · ")}</span>;
+}
+
+function StartButton({ workout, blocked, primary }: { workout: WorkoutSummary; blocked: boolean; primary?: boolean }) {
+  return (
+    <form action={startSession.bind(null, workout.id)} className={primary ? "w-full" : undefined}>
+      <SubmitButton
+        variant={primary ? "primary" : "secondary"}
+        size={primary ? "md" : "sm"}
+        className={primary ? "w-full" : undefined}
+        disabled={blocked}
+        pendingLabel="Iniciando…"
+        aria-label={primary ? undefined : `Iniciar ${workout.name}`}
+      >
+        <Play className="size-4" aria-hidden fill="currentColor" />
+        {primary ? "Iniciar treino" : "Iniciar"}
+      </SubmitButton>
+    </form>
+  );
+}
+
+function Stats({ data }: { data: Dashboard }) {
+  const { stats, now } = data;
+  const delta = stats.bodyWeightDeltaKg;
+
+  const tiles = [
+    {
+      label: "Volume na semana",
+      value: stats.volumeThisWeekKg > 0 ? `${new Intl.NumberFormat("pt-BR").format(stats.volumeThisWeekKg)} kg` : "—",
+      detail: "carga × repetições",
+    },
+    {
+      label: "Treinos no total",
+      value: String(stats.totalSessions),
+      detail: stats.lastSessionAt ? `último ${relativeDay(stats.lastSessionAt, now)}` : "nenhum ainda",
+    },
+    {
+      label: "Peso corporal",
+      value:
+        stats.bodyWeightKg !== null
+          ? `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(stats.bodyWeightKg)} kg`
+          : "—",
+      detail:
+        delta === null
+          ? stats.bodyWeightKg === null
+            ? "sem registros"
+            : "primeira pesagem"
+          : delta === 0
+            ? "igual à pesagem anterior"
+            : `${delta > 0 ? "+" : "−"}${new Intl.NumberFormat("pt-BR").format(Math.abs(delta))} kg vs. anterior`,
+    },
+  ];
+
+  return (
+    <section aria-labelledby="indicadores-titulo" className="flex flex-col gap-3">
+      <h2 id="indicadores-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+        Indicadores
+      </h2>
+      <dl className="grid grid-cols-2 gap-3">
+        {tiles.map((tile, index) => (
+          <Card key={tile.label} className={cn("flex flex-col gap-1 p-4", index === 0 && "col-span-2")}>
+            <dt className="text-xs font-medium text-stone">{tile.label}</dt>
+            <dd className="font-display text-4xl leading-none">{tile.value}</dd>
+            <dd className="text-xs text-stone">{tile.detail}</dd>
+          </Card>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function RecentActivity({ activities, now }: { activities: Activity[]; now: Date }) {
+  return (
+    <section aria-labelledby="atividades-titulo" className="flex flex-col gap-3">
+      <h2 id="atividades-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+        Atividades recentes
+      </h2>
+      {activities.length === 0 ? (
+        <Card className="py-6 text-center text-stone">Seus treinos finalizados aparecem aqui.</Card>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {activities.map((activity) => {
+            const Icon = activity.kind === "treino" ? Dumbbell : HeartPulse;
+            const detail =
+              activity.kind === "treino"
+                ? [
+                    activity.finishedAt ? formatDuration(activity.startedAt, activity.finishedAt) : null,
+                    `${activity.sets} ${activity.sets === 1 ? "série" : "séries"}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : `${new Intl.NumberFormat("pt-BR").format(activity.durationMinutes)} min`;
+            const content = (
+              <>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ink-line">
+                  <Icon className={cn("size-5", activity.kind === "treino" ? "text-acid" : "text-violet-soft")} aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{activity.title}</span>
+                  <span className="block text-sm text-stone">{detail}</span>
+                </span>
+                <span className="shrink-0 text-sm text-stone">{relativeDay(activity.startedAt, now)}</span>
+              </>
+            );
+            return (
+              <li key={`${activity.kind}-${activity.id}`}>
+                {activity.kind === "treino" ? (
+                  <Link
+                    href={`/sessoes/${activity.id}`}
+                    className="flex items-center gap-3 rounded-2xl bg-ink-soft p-3 ring-1 ring-ink-line hover:bg-ink-line/40"
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <div className="flex items-center gap-3 rounded-2xl bg-ink-soft p-3 ring-1 ring-ink-line">{content}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-hidden>
+      <div className="h-24 w-2/3 animate-pulse rounded-xl bg-ink-soft" />
+      <div className="grid grid-cols-7 gap-1.5">
+        {Array.from({ length: 7 }, (_, index) => (
+          <div key={index} className="aspect-[3/4] animate-pulse rounded-xl bg-ink-soft" />
+        ))}
+      </div>
+      <Card className="h-40 animate-pulse" />
+      <Card className="h-28 animate-pulse" />
+    </div>
   );
 }
