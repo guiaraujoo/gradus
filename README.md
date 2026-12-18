@@ -51,7 +51,8 @@ Escolha **uma** das opções:
 3. `supabase/migrations/20261219000000_historico.sql`
 4. `supabase/migrations/20261220000000_progressao.sql`
 5. `supabase/migrations/20261221000000_revisao.sql` (regras de segurança da revisão geral)
-6. `supabase/seed.sql` (catálogo inicial de exercícios)
+6. `supabase/migrations/20261222000000_imagens_catalogo.sql` (fotos de exercícios e máquinas: colunas `image_path` e bucket `catalogo` no Storage)
+7. `supabase/seed.sql` (catálogo inicial de exercícios)
 
 > Sempre que surgir um arquivo novo em `supabase/migrations/`, rode-o no SQL Editor, na ordem do nome (data).
 
@@ -64,6 +65,14 @@ npx supabase db push
 ```
 
 Depois rode o `supabase/seed.sql` pelo SQL Editor.
+
+**Ilustrações dos exercícios:** as imagens ficam em `supabase/fotos-catalogo/` (o arquivo `exercicios.json` liga cada imagem ao nome do exercício). Depois do seed, com uma conta **admin** criada, envie-as com:
+
+```bash
+node --env-file=.env.local scripts/importar-fotos-catalogo.mjs
+```
+
+O script pede o e-mail e a senha do admin e usa só a chave pública (o RLS decide o que pode ser enviado). Exercícios que já têm foto são pulados; use `--substituir` para trocar todas.
 
 ### 5. Configurar a autenticação no Supabase
 

@@ -47,6 +47,8 @@ export type CatalogExercise = {
   muscleGroupId: number | null;
   muscleGroup: string | null;
   machine: string | null;
+  /** Foto do exercício ou, na falta dela, da máquina (null = sem foto). */
+  imagePath: string | null;
 };
 
 type NamedRelation = { name: string } | null;
@@ -155,7 +157,7 @@ export async function getExerciseCatalog(): Promise<{
     supabase
       .from("exercises")
       .select(
-        "id, name, category, muscle_group_id, muscle_group:muscle_groups(name), machine:machines(name)",
+        "id, name, category, muscle_group_id, image_path, muscle_group:muscle_groups(name), machine:machines(name, image_path)",
       )
       .is("owner_id", null)
       .is("archived_at", null)
@@ -178,6 +180,7 @@ export async function getExerciseCatalog(): Promise<{
       muscleGroupId: row.muscle_group_id,
       muscleGroup: row.muscle_group?.name ?? null,
       machine: row.machine?.name ?? null,
+      imagePath: row.image_path ?? row.machine?.image_path ?? null,
     })),
     muscleGroups: groupsResult.data ?? [],
   };

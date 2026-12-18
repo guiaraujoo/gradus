@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { FormField } from "@/components/form-field";
+import { ImageField, submissionKey } from "@/components/image-field";
 import { SubmitButton } from "@/components/submit-button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -112,6 +113,13 @@ export function ExerciseForm({ action, muscleGroups, machines, defaultValues, su
         />
         <FieldError errors={errors.description} />
       </div>
+
+      <ImageField
+        key={submissionKey(state)}
+        kind="exercise"
+        currentPath={defaultValues?.imagePath}
+        errors={errors.image}
+      />
 
       {state.error ? (
         <p role="alert" className="text-sm text-danger">

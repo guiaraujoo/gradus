@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { BackLink } from "@/components/back-link";
+import { CatalogImage } from "@/components/catalog-image";
 import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -38,8 +39,9 @@ async function MachineList() {
         <li key={machine.id}>
           <Link
             href={`/admin/maquinas/${machine.id}`}
-            className="flex items-center gap-3 rounded-2xl bg-ink-soft p-4 ring-1 ring-ink-line hover:bg-ink-line/40"
+            className="flex items-center gap-3 rounded-2xl bg-ink-soft p-3 ring-1 ring-ink-line hover:bg-ink-line/40"
           >
+            <CatalogImage path={machine.imagePath} kind="machine" className="size-14 rounded-xl" />
             <span className="min-w-0 flex-1">
               <span className="block font-semibold leading-tight">{machine.name}</span>
               <span className="block text-sm text-stone">

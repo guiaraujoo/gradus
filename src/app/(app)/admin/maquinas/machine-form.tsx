@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { FormField } from "@/components/form-field";
+import { ImageField, submissionKey } from "@/components/image-field";
 import { SubmitButton } from "@/components/submit-button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -43,6 +44,12 @@ export function MachineForm({ action, defaultValues, submitLabel }: Props) {
           <p className="text-sm text-danger">{state.fieldErrors.description[0]}</p>
         ) : null}
       </div>
+      <ImageField
+        key={submissionKey(state)}
+        kind="machine"
+        currentPath={defaultValues?.imagePath}
+        errors={state.fieldErrors?.image}
+      />
       {state.error ? (
         <p role="alert" className="text-sm text-danger">
           {state.error}
