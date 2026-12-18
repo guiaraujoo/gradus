@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChartLine, ChevronRight, Trophy } from "lucide-react";
+import { ChartLine, ChevronRight } from "lucide-react";
+import { Sparkle } from "@/components/logo";
 import { BackLink } from "@/components/back-link";
 import { Card } from "@/components/ui/card";
 import { dayParts, formatDate, formatLongDate, relativeDay } from "@/lib/dates";
@@ -150,7 +151,7 @@ function SessionCard({ session, recordKg }: { session: ExerciseSession; recordKg
         </span>
         {hasRecord ? (
           <span className="inline-flex items-center gap-1 font-semibold text-acid">
-            <Trophy className="size-3.5" aria-hidden />
+            <Sparkle className="size-3.5" />
             Recorde
           </span>
         ) : null}

@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { ChartLine, Dumbbell, History, House, UserRound } from "lucide-react";
+import { ChartLine, Dumbbell, History, UserRound } from "lucide-react";
+import { LogoMark } from "@/components/logo";
 import { cn } from "@/lib/utils";
 
 const items = [
-  { href: "/inicio", label: "Início", icon: House },
+  { href: "/inicio", label: "Início", icon: null },
   { href: "/treinos", label: "Treinos", icon: Dumbbell },
   { href: "/historico", label: "Histórico", icon: History },
   { href: "/evolucao", label: "Evolução", icon: ChartLine },
@@ -46,11 +47,16 @@ function NavItems({ pathname }: { pathname: string | null }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
-                active ? "text-acid" : "text-stone hover:text-paper",
+                "relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
+                active ? "text-paper" : "text-stone hover:text-paper",
               )}
             >
-              <Icon className="size-6" strokeWidth={active ? 2.5 : 2} aria-hidden />
+              {active ? <span aria-hidden className="absolute top-0 h-1 w-8 rounded-b-full bg-acid" /> : null}
+              {Icon ? (
+                <Icon className="size-6" strokeWidth={active ? 2.5 : 2} aria-hidden />
+              ) : (
+                <LogoMark className={cn("h-6 w-auto", !active && "[&_path:last-child]:text-stone")} />
+              )}
               {label}
             </Link>
           </li>

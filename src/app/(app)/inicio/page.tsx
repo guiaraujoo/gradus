@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, Check, Dumbbell, HeartPulse, Play, Plus } from "lucide-react";
 import { CardioIcon } from "@/components/cardio-icon";
+import { LogoWordmark, Sparkle } from "@/components/logo";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,7 +29,7 @@ async function DashboardContent() {
   return (
     <>
       <header className="flex flex-col gap-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-acid">Dashboard</p>
+        <LogoWordmark title="Gradus" className="mb-3 h-6 w-auto self-start text-paper" />
         <h1 className="font-display text-5xl uppercase leading-[0.9]">
           Fala,
           <br />
@@ -143,16 +144,22 @@ function TodayWorkouts({ data }: { data: Dashboard }) {
         Treino de hoje
       </h2>
 
-      <Card className="flex flex-col gap-4 ring-acid/50">
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-semibold uppercase tracking-wider text-acid">Próximo da sequência</span>
-          <Link href={`/treinos/${suggested.id}`} className="font-display text-3xl uppercase leading-none hover:underline">
-            {suggested.name}
-          </Link>
-          <WorkoutMeta workout={suggested} />
+      <div className="relative">
+        <Sparkle className="absolute top-0 right-1 size-5 text-acid" />
+        <div className="step-cut flex flex-col gap-4 bg-acid p-5 pt-7 text-ink">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-semibold uppercase tracking-wider text-ink/70">Próximo da sequência</span>
+            <Link
+              href={`/treinos/${suggested.id}`}
+              className="line-clamp-2 break-words pr-12 font-display text-4xl uppercase leading-none hover:underline"
+            >
+              {suggested.name}
+            </Link>
+            <WorkoutMeta workout={suggested} className="text-ink/75" />
+          </div>
+          <StartButton workout={suggested} blocked={blocked} primary />
         </div>
-        <StartButton workout={suggested} blocked={blocked} primary />
-      </Card>
+      </div>
 
       {others.length > 0 ? (
         <ul className="flex flex-col gap-2" aria-label="Outros treinos">
@@ -192,21 +199,21 @@ function CardioShortcut() {
   );
 }
 
-function WorkoutMeta({ workout }: { workout: WorkoutSummary }) {
+function WorkoutMeta({ workout, className = "text-stone" }: { workout: WorkoutSummary; className?: string }) {
   const parts = [
     workout.exerciseCount === 0
       ? "Sem exercícios"
       : `${workout.exerciseCount} ${workout.exerciseCount === 1 ? "exercício" : "exercícios"}`,
     workout.muscleGroups.slice(0, 3).join(", "),
   ].filter(Boolean);
-  return <span className="block text-sm text-stone">{parts.join(" · ")}</span>;
+  return <span className={cn("block text-sm", className)}>{parts.join(" · ")}</span>;
 }
 
 function StartButton({ workout, blocked, primary }: { workout: WorkoutSummary; blocked: boolean; primary?: boolean }) {
   return (
     <form action={startSession.bind(null, workout.id)} className={primary ? "w-full" : undefined}>
       <SubmitButton
-        variant={primary ? "primary" : "secondary"}
+        variant={primary ? "ink" : "secondary"}
         size={primary ? "md" : "sm"}
         className={primary ? "w-full" : undefined}
         disabled={blocked}
