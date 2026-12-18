@@ -16,9 +16,7 @@ type Props = {
 const SIZES = { thumb: 256, full: 1200 } as const;
 
 /**
- * Foto de exercício ou máquina no estilo do Gradus: preto e branco com
- * contraste alto, como nas fotos editoriais da identidade visual. O arquivo
- * original continua colorido no Storage; o tratamento é só visual.
+ * Foto (ou ilustração) de exercício ou máquina, exibida como foi enviada.
  *
  * Usa <img> com loading="lazy" em vez de next/image: as fotos já são
  * reduzidas e convertidas para WebP no upload (miniatura de 256 px para
@@ -40,7 +38,7 @@ export function CatalogImage({ path, alt = "", variant = "thumb", kind = "exerci
           height={variant === "thumb" ? SIZES.thumb : Math.round(SIZES.full * 0.75)}
           loading="lazy"
           decoding="async"
-          className="size-full object-cover grayscale contrast-125"
+          className="size-full object-cover"
         />
       ) : (
         <span className="flex size-full items-center justify-center text-stone" aria-hidden>

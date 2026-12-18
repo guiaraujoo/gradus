@@ -18,7 +18,7 @@ type Props = {
 
 /**
  * Campo de foto dos cadastros do catálogo: mostra a foto atual ou a prévia
- * do arquivo escolhido, já com o tratamento preto e branco do site.
+ * do arquivo escolhido.
  * Envia os campos "image" (arquivo) e "removeImage" ("on" para tirar a foto).
  */
 export function ImageField({ currentPath = null, kind, errors }: Props) {
@@ -69,7 +69,7 @@ export function ImageField({ currentPath = null, kind, errors }: Props) {
         {preview ? (
           <span className="relative block size-24 shrink-0 overflow-hidden rounded-2xl bg-ink-line">
             {/* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:) */}
-            <img src={preview} alt="Prévia da nova foto" className="size-full object-cover grayscale contrast-125" />
+            <img src={preview} alt="Prévia da nova foto" className="size-full object-cover" />
           </span>
         ) : (
           <CatalogImage

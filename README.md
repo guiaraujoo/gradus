@@ -66,6 +66,14 @@ npx supabase db push
 
 Depois rode o `supabase/seed.sql` pelo SQL Editor.
 
+**Ilustrações dos exercícios:** as imagens ficam em `supabase/fotos-catalogo/` (o arquivo `exercicios.json` liga cada imagem ao nome do exercício). Depois do seed, com uma conta **admin** criada, envie-as com:
+
+```bash
+node --env-file=.env.local scripts/importar-fotos-catalogo.mjs
+```
+
+O script pede o e-mail e a senha do admin e usa só a chave pública (o RLS decide o que pode ser enviado). Exercícios que já têm foto são pulados; use `--substituir` para trocar todas.
+
 ### 5. Configurar a autenticação no Supabase
 
 Em **Authentication > URL Configuration**:
