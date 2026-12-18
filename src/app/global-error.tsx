@@ -19,7 +19,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
           fontFamily: "system-ui, sans-serif",
         }}
       >
-        <title>Erro · Gradus</title>
+        <title>Gradus</title>
         <h1 style={{ margin: 0, fontSize: 40, textTransform: "uppercase", lineHeight: 0.95 }}>Algo deu errado</h1>
         <p style={{ margin: 0, color: "#77776F" }}>Seus registros continuam salvos. Tente carregar de novo.</p>
         <button
