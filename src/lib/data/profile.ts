@@ -1,0 +1,48 @@
+import "server-only";
+import { getCurrentUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+
+export type Profile = {
+  id: string;
+  name: string;
+  email: string;
+  role: "user" | "admin";
+  createdAt: string;
+  weighInWeekday: number | null;
+};
+
+/** Perfil completo do usuário logado (F09). */
+export async function getProfile(): Promise<Profile> {
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("created_at, weigh_in_weekday")
+    .eq("id", user.id)
+    .single();
+  if (error) throw new Error(`Erro ao carregar perfil: ${error.message}`);
+  return { ...user, createdAt: data.created_at, weighInWeekday: data.weigh_in_weekday };
+}
+
+/** Totais da conta, para o resumo do perfil. */
+export async function getProfileTotals() {
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const count = { count: "exact", head: true } as const;
+  const [sessions, cardio, weights] = await Promise.all([
+    supabase.from("workout_sessions").select("id", count).eq("user_id", user.id).eq("status", "finished"),
+    supabase.from("cardio_sessions").select("id", count).eq("user_id", user.id),
+    supabase.from("body_weights").select("id", count).eq("user_id", user.id),
+  ]);
+  for (const result of [sessions, cardio, weights]) {
+    if (result.error) throw new Error(`Erro ao carregar totais: ${result.error.message}`);
+  }
+  return { sessions: sessions.count ?? 0, cardio: cardio.count ?? 0, weights: weights.count ?? 0 };
+}
+
+/** E-mail novo aguardando confirmação, se houver (lido do Supabase Auth). */
+export async function getPendingEmail(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  return data.user?.new_email ?? null;
+}
