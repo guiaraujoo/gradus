@@ -55,3 +55,20 @@ input[type="number"] {
     inset: max(-12px, calc((100% - 44px) / 2)) -6px;
   }
 }
+
+/*
+ * Recorte em degraus no canto superior direito: o "gradus" (degrau) da marca.
+ * Usado em poucos blocos de destaque em verde ácido.
+ */
+@utility step-cut {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 4.5rem) 0,
+    calc(100% - 4.5rem) 0.875rem,
+    calc(100% - 2.25rem) 0.875rem,
+    calc(100% - 2.25rem) 1.75rem,
+    100% 1.75rem,
+    100% 100%,
+    0 100%
+  );
+}

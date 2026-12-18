@@ -3,7 +3,8 @@ import Form from "next/form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowRight, Trophy } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { Sparkle } from "@/components/logo";
 import { BackLink } from "@/components/back-link";
 import { LineChart } from "@/components/line-chart";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -207,7 +208,7 @@ function Indicators({ data }: { data: ExerciseProgressDetail }) {
         <Tile label="Melhor carga" value={formatKg(best.topWeightKg)} hint={formatShortDate(best.startedAt)}>
           {data.allTimeBestKg !== null && best.topWeightKg >= data.allTimeBestKg && best.topWeightKg > 0 ? (
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-acid">
-              <Trophy className="size-3.5" aria-hidden />
+              <Sparkle className="size-3.5" />
               Recorde
             </span>
           ) : data.allTimeBestKg !== null ? (
