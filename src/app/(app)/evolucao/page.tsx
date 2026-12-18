@@ -111,8 +111,8 @@ function ExerciseItem({ exercise, now }: { exercise: ExerciseProgress; now: Date
       className="flex items-center gap-3 rounded-2xl bg-ink-soft p-4 ring-1 ring-ink-line hover:bg-ink-line/40"
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{exercise.name}</span>
-        <span className="block truncate text-sm text-stone">
+        <span className="line-clamp-2 break-words font-semibold">{exercise.name}</span>
+        <span className="block text-sm text-stone">
           {[exercise.muscleGroup, plural(exercise.sessionCount, "sessão", "sessões"), relativeDay(exercise.lastPerformedAt, now)]
             .filter(Boolean)
             .join(" · ")}

@@ -42,3 +42,16 @@ input[type="number"]::-webkit-inner-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
 }
+
+/*
+ * Aumenta a área de toque de links pequenos (voltar, "ver histórico"...) para
+ * pelo menos 44px de altura, sem mudar o visual nem o espaçamento.
+ */
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: max(-12px, calc((100% - 44px) / 2)) -6px;
+  }
+}

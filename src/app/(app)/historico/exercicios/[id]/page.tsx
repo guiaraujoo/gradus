@@ -44,7 +44,7 @@ async function ExerciseHistoryContent({ params, searchParams }: Pick<Props, "par
         {summary ? (
           <Link
             href={`/evolucao/${history.exerciseId}`}
-            className="inline-flex items-center gap-1 self-start text-sm font-semibold text-acid hover:underline"
+            className="hit-area inline-flex items-center gap-1 self-start text-sm font-semibold text-acid hover:underline"
           >
             <ChartLine className="size-4" aria-hidden />
             Ver evolução da carga
@@ -89,7 +89,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Card className="flex flex-col gap-1 p-3">
       <dt className="text-[11px] font-medium uppercase tracking-wider text-stone">{label}</dt>
-      <dd className="truncate font-display text-2xl leading-none">{value}</dd>
+      <dd className="font-display text-2xl leading-none break-words">{value}</dd>
     </Card>
   );
 }
@@ -108,8 +108,8 @@ function SessionCard({ session, recordKg }: { session: ExerciseSession; recordKg
           <span className="text-[10px] font-semibold uppercase text-stone">{weekday}</span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold group-hover:text-acid">{session.workoutName}</span>
-          <span className="block truncate text-sm text-stone">{formatDate(session.startedAt)}</span>
+          <span className="line-clamp-2 break-words font-semibold group-hover:text-acid">{session.workoutName}</span>
+          <span className="block text-sm text-stone">{formatDate(session.startedAt)}</span>
         </span>
         <ChevronRight className="size-5 shrink-0 text-stone" aria-hidden />
       </Link>

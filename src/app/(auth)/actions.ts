@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { safeNextPath } from "@/lib/safe-redirect";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthState = {
@@ -20,7 +21,7 @@ const loginSchema = z.object({
 
 const signupSchema = z
   .object({
-    name: z.string().trim().min(2, "Informe seu nome."),
+    name: z.string().trim().min(2, "Informe seu nome.").max(60, "Use no máximo 60 caracteres."),
     email: z.email("Informe um e-mail válido."),
     password: z.string().min(8, "A senha precisa ter pelo menos 8 caracteres."),
     confirmPassword: z.string(),
@@ -29,12 +30,6 @@ const signupSchema = z
     message: "As senhas não conferem.",
     path: ["confirmPassword"],
   });
-
-/** Aceita só caminhos internos, evitando redirecionamento para outro site. */
-function safeNext(value: FormDataEntryValue | null) {
-  const next = typeof value === "string" ? value : "";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/inicio";
-}
 
 export async function login(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const values = { email: String(formData.get("email") ?? "") };
@@ -56,7 +51,7 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
     };
   }
 
-  redirect(safeNext(formData.get("next")));
+  redirect(safeNextPath(formData.get("next")));
 }
 
 export async function signup(_prev: AuthState, formData: FormData): Promise<AuthState> {

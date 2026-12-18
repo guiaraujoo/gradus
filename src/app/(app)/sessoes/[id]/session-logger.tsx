@@ -522,14 +522,14 @@ function PreviousSummary({
     <section aria-label={`${title}: ${previous.whenLabel}`} className="flex flex-col gap-2 rounded-xl bg-ink p-3">
       <div className="flex items-center gap-2 text-xs">
         <History className="size-3.5 shrink-0 text-violet-soft" aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-stone">
+        <span className="min-w-0 flex-1 text-stone">
           <span className="font-semibold uppercase tracking-wider text-violet-soft">{title}</span>
           {" · "}
           {previous.whenLabel} · {previous.workoutName}
         </span>
         <Link
           href={`/historico/exercicios/${exerciseId}`}
-          className="shrink-0 font-semibold text-paper underline-offset-2 hover:underline"
+          className="hit-area shrink-0 font-semibold text-paper underline-offset-2 hover:underline"
         >
           Histórico
         </Link>

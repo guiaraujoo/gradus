@@ -22,6 +22,7 @@ export function SignupForm() {
         label="Nome"
         name="name"
         autoComplete="name"
+        maxLength={60}
         defaultValue={state.values?.name}
         errors={state.fieldErrors?.name}
         required
