@@ -191,3 +191,5 @@ Esta versão traz mudanças importantes. A documentação da versão instalada f
 1. Importe o repositório na Vercel.
 2. Adicione as variáveis `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 3. Adicione a URL da Vercel nas *Redirect URLs* do Supabase (passo 5).
+
+As funções do servidor rodam em São Paulo (`gru1`, definido em `vercel.json`), a mesma região do banco no Supabase: cada consulta fica a poucos milissegundos. Se o Supabase mudar de região, ajuste esse arquivo.
