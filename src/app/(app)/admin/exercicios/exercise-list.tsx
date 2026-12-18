@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState } from "react";
 import { ChevronRight, Search } from "lucide-react";
+import { CatalogImage } from "@/components/catalog-image";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { categoryLabel } from "@/lib/catalog";
@@ -73,8 +74,9 @@ export function AdminExerciseList({ exercises, muscleGroups }: Props) {
           <li key={exercise.id}>
             <Link
               href={`/admin/exercicios/${exercise.id}`}
-              className="flex items-center gap-3 rounded-2xl bg-ink-soft p-4 ring-1 ring-ink-line hover:bg-ink-line/40"
+              className="flex items-center gap-3 rounded-2xl bg-ink-soft p-3 ring-1 ring-ink-line hover:bg-ink-line/40"
             >
+              <CatalogImage path={exercise.imagePath ?? exercise.machineImagePath} className="size-14 rounded-xl" />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold leading-tight">{exercise.name}</span>
                 <span className="block text-sm text-stone">

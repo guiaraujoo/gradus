@@ -18,6 +18,10 @@ export type AdminExercise = {
   muscleGroup: string | null;
   machineId: string | null;
   machine: string | null;
+  /** Foto do exercício no Storage (null = sem foto). */
+  imagePath: string | null;
+  /** Foto da máquina, usada quando o exercício não tem foto própria. */
+  machineImagePath: string | null;
   archived: boolean;
 };
 
@@ -25,6 +29,7 @@ export type AdminMachine = {
   id: string;
   name: string;
   description: string | null;
+  imagePath: string | null;
   exerciseCount: number;
 };
 
@@ -35,7 +40,7 @@ export async function getAdminExercises(): Promise<AdminExercise[]> {
   const { data, error } = await supabase
     .from("exercises")
     .select(
-      "id, name, description, category, muscle_group_id, machine_id, archived_at, muscle_group:muscle_groups(name), machine:machines(name)",
+      "id, name, description, category, muscle_group_id, machine_id, image_path, archived_at, muscle_group:muscle_groups(name), machine:machines(name, image_path)",
     )
     .is("owner_id", null)
     .order("name");
@@ -51,6 +56,8 @@ export async function getAdminExercises(): Promise<AdminExercise[]> {
     muscleGroup: row.muscle_group?.name ?? null,
     machineId: row.machine_id,
     machine: row.machine?.name ?? null,
+    imagePath: row.image_path,
+    machineImagePath: row.machine?.image_path ?? null,
     archived: row.archived_at !== null,
   }));
 }
@@ -66,7 +73,7 @@ export async function getAdminMachines(): Promise<AdminMachine[]> {
 
   const { data, error } = await supabase
     .from("machines")
-    .select("id, name, description, exercises(count)")
+    .select("id, name, description, image_path, exercises(count)")
     .order("name");
 
   if (error) throw new Error(`Erro ao carregar máquinas: ${error.message}`);
@@ -75,6 +82,7 @@ export async function getAdminMachines(): Promise<AdminMachine[]> {
     id: row.id,
     name: row.name,
     description: row.description,
+    imagePath: row.image_path,
     exerciseCount: (row.exercises as unknown as { count: number }[])[0]?.count ?? 0,
   }));
 }

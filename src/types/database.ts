@@ -54,6 +54,7 @@ export type Database = {
         Row: {
           id: string;
           name: string;
+          image_path: string | null;
           description: string | null;
           created_at: string;
           updated_at: string;
@@ -61,6 +62,7 @@ export type Database = {
         Insert: {
           id?: string;
           name: string;
+          image_path?: string | null;
           description?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -68,6 +70,7 @@ export type Database = {
         Update: {
           id?: string;
           name?: string;
+          image_path?: string | null;
           description?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -78,6 +81,7 @@ export type Database = {
         Row: {
           id: string;
           name: string;
+          image_path: string | null;
           description: string | null;
           category: string;
           muscle_group_id: number | null;
@@ -90,6 +94,7 @@ export type Database = {
         Insert: {
           id?: string;
           name: string;
+          image_path?: string | null;
           description?: string | null;
           category?: string;
           muscle_group_id?: number | null;
@@ -102,6 +107,7 @@ export type Database = {
         Update: {
           id?: string;
           name?: string;
+          image_path?: string | null;
           description?: string | null;
           category?: string;
           muscle_group_id?: number | null;

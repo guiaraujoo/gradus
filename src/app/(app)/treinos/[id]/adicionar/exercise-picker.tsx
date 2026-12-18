@@ -2,6 +2,7 @@
 
 import { useActionState, useDeferredValue, useMemo, useState } from "react";
 import { Check, Search } from "lucide-react";
+import { CatalogImage } from "@/components/catalog-image";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import type { CatalogExercise, MuscleGroup } from "@/lib/data/workouts";
@@ -103,7 +104,7 @@ export function ExercisePicker({ action, exercises, muscleGroups, alreadyInWorko
                   disabled={added}
                   aria-pressed={checked}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-2xl bg-ink-soft p-4 text-left ring-1 transition-colors",
+                    "flex w-full items-center gap-3 rounded-2xl bg-ink-soft p-3 text-left ring-1 transition-colors",
                     checked ? "ring-2 ring-acid" : "ring-ink-line hover:bg-ink-line/40",
                     added && "opacity-50",
                   )}
@@ -117,6 +118,7 @@ export function ExercisePicker({ action, exercises, muscleGroups, alreadyInWorko
                   >
                     {checked ? <Check className="size-4" strokeWidth={3} /> : null}
                   </span>
+                  <CatalogImage path={exercise.imagePath} className="size-14 rounded-xl" />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold leading-tight">{exercise.name}</span>
                     <span className="block text-sm text-stone">
