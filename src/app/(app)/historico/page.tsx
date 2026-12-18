@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronRight, Play } from "lucide-react";
+import { Check, ChevronRight, Play } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,19 +26,30 @@ export default function HistoryPage({ searchParams }: PageProps<"/historico">) {
 }
 
 async function SessionList({ searchParams }: { searchParams: PageProps<"/historico">["searchParams"] }) {
-  const before = parseCursor((await searchParams).antes);
+  const query = await searchParams;
+  const before = parseCursor(query.antes);
   const { items, nextCursor } = await getSessionHistory(before);
+  const notice =
+    query.aviso === "excluido" ? (
+      <p role="status" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acid">
+        <Check className="size-4" aria-hidden />
+        Treino excluído do histórico.
+      </p>
+    ) : null;
 
   if (items.length === 0 && !before) {
     return (
-      <Card className="flex flex-col items-center gap-4 py-10 text-center">
-        <p className="font-display text-3xl uppercase">Nada por aqui ainda</p>
-        <p className="text-sm text-stone">Os treinos que você finalizar aparecem aqui, organizados por data.</p>
-        <Link href="/inicio" className={buttonVariants({ size: "sm" })}>
-          <Play className="size-4" aria-hidden fill="currentColor" />
-          Começar um treino
-        </Link>
-      </Card>
+      <>
+        {notice}
+        <Card className="flex flex-col items-center gap-4 py-10 text-center">
+          <p className="font-display text-3xl uppercase">Nada por aqui ainda</p>
+          <p className="text-sm text-stone">Os treinos que você finalizar aparecem aqui, organizados por data.</p>
+          <Link href="/inicio" className={buttonVariants({ size: "sm" })}>
+            <Play className="size-4" aria-hidden fill="currentColor" />
+            Começar um treino
+          </Link>
+        </Card>
+      </>
     );
   }
 
@@ -53,6 +64,7 @@ async function SessionList({ searchParams }: { searchParams: PageProps<"/histori
 
   return (
     <>
+      {notice}
       {months.map((month) => (
         <section key={month.key} aria-labelledby={`mes-${month.key}`} className="flex flex-col gap-3">
           <h2 id={`mes-${month.key}`} className="flex items-baseline justify-between gap-3">

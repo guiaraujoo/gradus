@@ -42,6 +42,7 @@ export type SessionDetail = {
   status: "in_progress" | "finished";
   startedAt: string;
   finishedAt: string | null;
+  notes: string | null;
   exercises: SessionExercise[];
 };
 
@@ -54,7 +55,7 @@ export async function getSession(id: string): Promise<SessionDetail | null> {
   const { data, error } = await supabase
     .from("workout_sessions")
     .select(
-      `id, workout_id, workout_name, status, started_at, finished_at,
+      `id, workout_id, workout_name, status, started_at, finished_at, notes,
        workout:workouts(workout_exercises(exercise_id, position, target_sets, target_reps,
          exercise:exercises(name, muscle_group:muscle_groups(name)))),
        session_sets(id, exercise_id, set_number, reps, weight_kg, notes,
@@ -119,6 +120,7 @@ export async function getSession(id: string): Promise<SessionDetail | null> {
     status: data.status === "finished" ? "finished" : "in_progress",
     startedAt: data.started_at,
     finishedAt: data.finished_at,
+    notes: data.notes,
     exercises: list,
   };
 }
