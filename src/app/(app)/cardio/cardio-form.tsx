@@ -171,12 +171,13 @@ export function CardioForm({ action, now, defaultValues, submitLabel }: Props) {
           }
         </Field>
         {config.distance ? (
-          <Field id="distanceKm" label="Distância (km)" hint="opcional" error={errors.distanceKm}>
+          <Field id="distanceKm" label="Distância (km)" error={errors.distanceKm}>
             {(props) => (
               <Input
                 {...props}
                 inputMode="decimal"
-                placeholder="5,2"
+                // "Opcional" fica no campo para o rótulo caber numa linha, alinhado à duração
+                placeholder="Opcional"
                 value={values.distanceKm}
                 onChange={(event) => set("distanceKm", event.target.value)}
               />

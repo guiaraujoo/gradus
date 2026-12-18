@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { WEIGH_IN_DAYS } from "@/lib/dates";
 import { getBodyWeightOverview, type BodyWeight, type BodyWeightOverview } from "@/lib/data/body-weight";
-import { parsePeriod } from "@/lib/data/progress";
+import { parsePeriod, type Period } from "@/lib/data/progress";
 import { formatDelta, formatKg, plural } from "@/lib/utils";
 import { PeriodTabs } from "../period-tabs";
 import { TrendBadge, trendOf } from "../trend-badge";
@@ -64,6 +64,10 @@ async function Content({ searchParams }: Pick<Props, "searchParams">) {
         <WeightForm action={saveBodyWeight} today={data.today} submitLabel="Salvar pesagem" />
       </Card>
 
+      <Card>
+        <WeekdayForm weekday={data.weighInWeekday} />
+      </Card>
+
       <Goal data={data} />
 
       {data.total === 0 ? (
@@ -72,16 +76,11 @@ async function Content({ searchParams }: Pick<Props, "searchParams">) {
         </Card>
       ) : (
         <>
-          <Indicators data={data} />
-          <PeriodTabs basePath="/evolucao/peso" active={period} />
-          <Evolution records={data.records} />
+          <CurrentWeight data={data} />
+          <Evolution data={data} period={period} />
           <RecordList records={data.records} />
         </>
       )}
-
-      <Card>
-        <WeekdayForm weekday={data.weighInWeekday} />
-      </Card>
     </>
   );
 }
@@ -224,18 +223,14 @@ function GoalDeadline({ goalDate, today, remaining }: { goalDate: string; today:
   );
 }
 
-function Indicators({ data }: { data: BodyWeightOverview }) {
-  const { latest, previous, records } = data;
+function CurrentWeight({ data }: { data: BodyWeightOverview }) {
+  const { latest, previous } = data;
   if (!latest) return null;
   const delta = previous ? latest.weightKg - previous.weightKg : null;
-  const first = records[records.length - 1];
-  const newest = records[0];
-  const periodDelta = records.length > 1 ? newest.weightKg - first.weightKg : null;
-  const weights = records.map((record) => record.weightKg);
 
   return (
-    <dl className="grid grid-cols-2 gap-2">
-      <Card className="col-span-2 flex flex-col gap-1.5 p-4">
+    <dl>
+      <Card className="flex flex-col gap-1.5 p-4">
         <dt className="text-xs font-medium text-stone">Peso atual</dt>
         <dd className="flex flex-wrap items-end gap-x-3 gap-y-1">
           <span className="font-display text-5xl leading-none">{formatKg(latest.weightKg)}</span>
@@ -247,6 +242,20 @@ function Indicators({ data }: { data: BodyWeightOverview }) {
         </dd>
         <dd className="text-xs text-stone">em {longDate.format(asDate(latest.measuredOn))}</dd>
       </Card>
+    </dl>
+  );
+}
+
+/** Variação e faixa de peso dentro do período escolhido. */
+function PeriodStats({ records }: { records: BodyWeight[] }) {
+  if (records.length === 0) return null;
+  const first = records[records.length - 1];
+  const newest = records[0];
+  const periodDelta = records.length > 1 ? newest.weightKg - first.weightKg : null;
+  const weights = records.map((record) => record.weightKg);
+
+  return (
+    <dl className="grid grid-cols-2 gap-2">
       <Card className="flex flex-col gap-1.5 p-3">
         <dt className="text-[11px] font-medium uppercase tracking-wider text-stone">No período</dt>
         <dd className="font-display text-3xl leading-none">{periodDelta !== null ? formatDelta(periodDelta) : "—"}</dd>
@@ -265,12 +274,15 @@ function Indicators({ data }: { data: BodyWeightOverview }) {
   );
 }
 
-function Evolution({ records }: { records: BodyWeight[] }) {
+function Evolution({ data, period }: { data: BodyWeightOverview; period: Period }) {
+  const { records } = data;
   return (
     <section aria-labelledby="grafico-titulo" className="flex flex-col gap-3">
       <h2 id="grafico-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
         Evolução
       </h2>
+      <PeriodTabs basePath="/evolucao/peso" active={period} />
+      <PeriodStats records={records} />
       <Card className="p-4">
         {records.length < 2 ? (
           <p className="py-6 text-center text-sm text-stone">

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronRight, Scale } from "lucide-react";
+import { ChevronDown, ChevronRight, Scale } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { relativeDay } from "@/lib/dates";
-import { getProgressOverview, type ExerciseProgress, type Trend } from "@/lib/data/progress";
+import { getProgressOverview, type ExerciseProgress, type ProgressGroup, type Trend } from "@/lib/data/progress";
 import { formatDelta, formatKg, plural } from "@/lib/utils";
 import { TrendBadge } from "./trend-badge";
 
@@ -43,7 +43,7 @@ export default function ProgressPage() {
 }
 
 async function Overview() {
-  const exercises = await getProgressOverview();
+  const { exercises, groups } = await getProgressOverview();
   const now = new Date();
 
   if (exercises.length === 0) {
@@ -88,16 +88,41 @@ async function Overview() {
         <h2 id="exercicios-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
           Progressão de carga
         </h2>
-        <p className="-mt-1 text-sm text-stone">Toque num exercício para ver o gráfico e comparar sessões.</p>
-        <ul className="flex flex-col gap-2">
-          {exercises.map((exercise) => (
-            <li key={exercise.exerciseId}>
-              <ExerciseItem exercise={exercise} now={now} />
-            </li>
+        <p className="-mt-1 text-sm text-stone">Abra um treino e toque num exercício para ver o gráfico e comparar sessões.</p>
+        <div className="flex flex-col gap-2">
+          {groups.map((group, index) => (
+            <WorkoutGroup key={group.workoutId ?? "outros"} group={group} now={now} defaultOpen={index === 0} />
           ))}
-        </ul>
+        </div>
       </section>
     </>
+  );
+}
+
+/** Um treino que abre e fecha, com a progressão de cada exercício dele. */
+function WorkoutGroup({ group, now, defaultOpen }: { group: ProgressGroup; now: Date; defaultOpen: boolean }) {
+  const up = group.exercises.filter((exercise) => exercise.trend === "up").length;
+  const summary = [plural(group.exercises.length, "exercício", "exercícios"), up > 0 ? `${up} evoluindo` : null]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <details open={defaultOpen} className="group rounded-3xl bg-ink-soft ring-1 ring-ink-line">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-3xl p-4 hover:bg-ink-line/40 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-display text-2xl uppercase leading-tight">{group.name}</span>
+          <span className="block text-sm text-stone">{summary}</span>
+        </span>
+        <ChevronDown className="size-5 shrink-0 text-stone transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <ul className="flex flex-col gap-2 px-2 pb-2">
+        {group.exercises.map((exercise) => (
+          <li key={exercise.exerciseId}>
+            <ExerciseItem exercise={exercise} now={now} />
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -108,7 +133,7 @@ function ExerciseItem({ exercise, now }: { exercise: ExerciseProgress; now: Date
   return (
     <Link
       href={`/evolucao/${exercise.exerciseId}`}
-      className="flex items-center gap-3 rounded-2xl bg-ink-soft p-4 ring-1 ring-ink-line hover:bg-ink-line/40"
+      className="flex items-center gap-3 rounded-2xl bg-ink p-4 hover:bg-ink-line/40"
     >
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 break-words font-semibold">{exercise.name}</span>
