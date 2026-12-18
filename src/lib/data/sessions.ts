@@ -1,5 +1,5 @@
 import "server-only";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { relativeDay } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
@@ -49,7 +49,7 @@ export type SessionDetail = {
 type ExerciseInfo = { name: string; muscle_group: { name: string } | null } | null;
 
 export async function getSession(id: string): Promise<SessionDetail | null> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   const { data, error } = await supabase

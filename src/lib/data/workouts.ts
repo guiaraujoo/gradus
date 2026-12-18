@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 
 /*
  * Camada de acesso a dados dos treinos (F02).
@@ -54,7 +54,7 @@ export type CatalogExercise = {
 type NamedRelation = { name: string } | null;
 
 export async function getWorkouts(): Promise<WorkoutSummary[]> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -88,7 +88,7 @@ export async function getWorkouts(): Promise<WorkoutSummary[]> {
 }
 
 export async function getWorkout(id: string): Promise<WorkoutDetail | null> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -150,7 +150,7 @@ export async function getExerciseCatalog(): Promise<{
   exercises: CatalogExercise[];
   muscleGroups: MuscleGroup[];
 }> {
-  await getCurrentUser();
+  await getSessionUser();
   const supabase = await createClient();
 
   const [exercisesResult, groupsResult] = await Promise.all([

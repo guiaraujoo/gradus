@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 /** Sessões por página no histórico. */
@@ -36,7 +36,7 @@ function nextCursorOf<T>(rows: T[], startedAt: (row: T) => string) {
 
 /** Sessões em ordem cronológica (mais recentes primeiro). */
 export async function getSessionHistory(before: string | null): Promise<Page<SessionSummary>> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   let query = supabase
@@ -100,7 +100,7 @@ const EXERCISE_SUMMARY_COLUMNS =
 
 /** Exercícios já feitos em treinos finalizados, do mais recente ao mais antigo. */
 export async function getExercisesHistory(): Promise<ExerciseSummary[]> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -131,7 +131,7 @@ export type ExerciseHistory = {
 /** Todas as vezes que o usuário fez um exercício, com as séries de cada sessão. */
 export async function getExerciseHistory(exerciseId: string, before: string | null): Promise<ExerciseHistory | null> {
   if (!z.uuid().safeParse(exerciseId).success) return null;
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   let sessionsQuery = supabase

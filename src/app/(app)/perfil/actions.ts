@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -73,7 +73,7 @@ export async function updateProfileData(_prev: ProfileFormState, formData: FormD
   const parsed = dataSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
@@ -94,7 +94,7 @@ export async function changeEmail(_prev: ProfileFormState, formData: FormData): 
   const parsed = emailSchema.safeParse({ ...values, currentPassword: formData.get("currentPassword") ?? "" });
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const { email, currentPassword } = parsed.data;
   if (email === user.email.toLowerCase()) {
     return { fieldErrors: { email: ["Este já é o seu e-mail."] }, values };
@@ -133,7 +133,7 @@ export async function changePassword(_prev: ProfileFormState, formData: FormData
   const parsed = passwordSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!(await passwordMatches(user.email, parsed.data.currentPassword))) return { fieldErrors: wrongPassword };
 
   const supabase = await createClient();

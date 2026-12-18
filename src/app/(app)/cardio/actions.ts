@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { MODALITY_VALUES, modalityConfig } from "@/lib/cardio";
 import { fromLocalInput } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
@@ -139,7 +139,7 @@ export async function createCardio(_prev: CardioFormState, formData: FormData): 
   const result = parse(formData);
   if ("fieldErrors" in result) return { fieldErrors: result.fieldErrors };
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { data: cardio, error } = await supabase
     .from("cardio_sessions")
@@ -164,7 +164,7 @@ export async function updateCardio(id: string, _prev: CardioFormState, formData:
   const result = parse(formData);
   if ("fieldErrors" in result) return { fieldErrors: result.fieldErrors };
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { error } = await supabase.from("cardio_sessions").update(result.data).eq("id", cardioId).eq("user_id", user.id);
   if (error) return { error: "Não foi possível salvar o cardio. Tente de novo." };
@@ -179,7 +179,7 @@ export async function updateCardio(id: string, _prev: CardioFormState, formData:
 }
 
 export async function deleteCardio(id: string) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { error } = await supabase
     .from("cardio_sessions")

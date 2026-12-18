@@ -26,6 +26,14 @@
 
 html {
   -webkit-tap-highlight-color: transparent;
+  /*
+   * iPhone com o app instalado (tela inicial): com a barra de status
+   * translúcida, o iOS calcula a altura da tela sem a barra de status em
+   * páginas curtas (sem rolagem). O menu fixo embaixo subia e deixava uma faixa
+   * vazia. Somar a área da barra de status faz a página ocupar a tela toda.
+   * Fora do iPhone instalado, env(safe-area-inset-top) é 0 e nada muda.
+   */
+  min-height: calc(100% + env(safe-area-inset-top));
 }
 
 body {

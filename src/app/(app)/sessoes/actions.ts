@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { fromLocalInput } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
@@ -19,7 +19,7 @@ function refreshAppPages() {
  */
 export async function startSession(workoutId: string) {
   const id = idSchema.parse(workoutId);
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   const { data: active } = await supabase
@@ -101,7 +101,7 @@ export async function saveSessionSet(input: SetInput): Promise<SetResult> {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Série inválida." };
   }
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const set = parsed.data;
 
@@ -133,7 +133,7 @@ export async function deleteSessionSet(setId: string): Promise<SetResult> {
   const id = idSchema.safeParse(setId);
   if (!id.success) return { ok: false, error: "Série inválida." };
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { error } = await supabase.from("session_sets").delete().eq("id", id.data).eq("user_id", user.id);
   if (error) return { ok: false, error: "Não foi possível excluir a série." };
@@ -228,7 +228,7 @@ export async function updateSession(
   const parsed = sessionEditSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("workout_sessions")
@@ -251,7 +251,7 @@ export async function updateSession(
 /** Exclui um treino finalizado e todas as séries dele. */
 export async function deleteSession(sessionId: string) {
   const id = idSchema.parse(sessionId);
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { error } = await supabase
     .from("workout_sessions")

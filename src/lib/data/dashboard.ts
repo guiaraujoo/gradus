@@ -1,6 +1,6 @@
 import "server-only";
 import { cardioLabel } from "@/lib/cardio";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getSessionUser } from "@/lib/auth";
 import { currentWeek, dayKey } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import { getWorkouts, type WorkoutSummary } from "./workouts";
@@ -50,14 +50,16 @@ export type Dashboard = {
 
 
 export async function getDashboard(): Promise<Dashboard> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   // connection() já foi chamado em createClient: dá para ler o relógio aqui
   const now = new Date();
   const week = currentWeek(now);
 
-  const [workouts, active, recent, weekSessions, total, weights, cardio, weekCardio] = await Promise.all([
+  // O nome vem do perfil: busca junto com os dados, sem atrasar as consultas.
+  const [profile, workouts, active, recent, weekSessions, total, weights, cardio, weekCardio] = await Promise.all([
+    getCurrentUser(),
     getWorkouts(),
     supabase
       .from("workout_sessions")
@@ -152,7 +154,7 @@ export async function getDashboard(): Promise<Dashboard> {
     .slice(0, 5);
 
   return {
-    firstName: user.name.split(" ")[0] || "atleta",
+    firstName: profile.name.split(" ")[0] || "atleta",
     now,
     workouts,
     suggestedWorkoutId,
