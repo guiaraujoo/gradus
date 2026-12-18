@@ -150,3 +150,25 @@ export async function setWeighInWeekday(_prev: WeekdayState, formData: FormData)
   refresh();
   return { savedAt: Date.now() };
 }
+
+export type GoalState = { error?: string; savedAt?: number; values?: { goalKg: string } };
+
+/** Meta de peso (opcional). Campo vazio, ou o botão "Remover meta", apaga a meta. */
+export async function setWeightGoal(_prev: GoalState, formData: FormData): Promise<GoalState> {
+  const raw = formData.get("intent") === "remove" ? "" : String(formData.get("goalKg") ?? "").trim();
+  let goal: number | null = null;
+  if (raw !== "") {
+    const value = raw.replace(",", ".");
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(value)) return { error: "Use números, como 70,5.", values: { goalKg: raw } };
+    goal = Number(value);
+    if (goal < 20 || goal > 400) return { error: "A meta precisa estar entre 20 e 400 kg.", values: { goalKg: raw } };
+  }
+
+  const user = await getSessionUser();
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update({ weight_goal_kg: goal }).eq("id", user.id);
+  if (error) return { error: "Não foi possível salvar a meta.", values: { goalKg: raw } };
+
+  refresh();
+  return { savedAt: Date.now() };
+}

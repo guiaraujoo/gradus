@@ -7,13 +7,14 @@ export const metadata: Metadata = { title: "Criar conta" };
 export default function SignupPage() {
   return (
     <>
-      <header className="flex flex-col gap-3">
-        <h1 className="font-display text-6xl uppercase leading-[0.9]">
+      <header className="flex flex-col gap-2">
+        <h1 className="font-display text-[2.75rem] uppercase leading-[0.9]">
           Cada série
           <br />
           <span className="text-acid">conta.</span>
         </h1>
-        <p className="text-stone">Crie sua conta e comece a registrar sua evolução.</p>
+        {/* Em telas baixas o texto de apoio some para o formulário caber sem rolar. */}
+        <p className="text-stone [@media(max-height:680px)]:hidden">Crie sua conta e comece a registrar sua evolução.</p>
       </header>
 
       <SignupForm />
