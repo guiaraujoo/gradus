@@ -72,11 +72,25 @@ export type ExerciseProgress = {
   trend: Trend | null;
 };
 
-export async function getProgressOverview(): Promise<ExerciseProgress[]> {
+/** Um treino com os exercícios dele que já têm registros, na ordem do treino. */
+export type ProgressGroup = {
+  /** null = exercícios que não estão em nenhum treino atual. */
+  workoutId: string | null;
+  name: string;
+  exercises: ExerciseProgress[];
+};
+
+export type ProgressOverview = {
+  /** Todos os exercícios com registros, do mais recente ao mais antigo. */
+  exercises: ExerciseProgress[];
+  groups: ProgressGroup[];
+};
+
+export async function getProgressOverview(): Promise<ProgressOverview> {
   const user = await getSessionUser();
   const supabase = await createClient();
 
-  const [exercises, stats] = await Promise.all([
+  const [exercises, stats, workouts] = await Promise.all([
     supabase
       .from("exercise_history")
       .select("exercise_id, exercise_name, muscle_group, session_count, last_performed_at")
@@ -88,7 +102,14 @@ export async function getProgressOverview(): Promise<ExerciseProgress[]> {
       .select(`exercise_id, recency, ${STAT_COLUMNS}`)
       .eq("user_id", user.id)
       .lte("recency", 2),
+    supabase
+      .from("workouts")
+      .select("id, name, workout_exercises(exercise_id, position)")
+      .eq("user_id", user.id)
+      .order("position")
+      .order("created_at"),
   ]);
+  if (workouts.error) throw new Error(`Erro ao carregar evolução: ${workouts.error.message}`);
   if (exercises.error) throw new Error(`Erro ao carregar evolução: ${exercises.error.message}`);
   if (stats.error) throw new Error(`Erro ao carregar evolução: ${stats.error.message}`);
 
@@ -99,7 +120,7 @@ export async function getProgressOverview(): Promise<ExerciseProgress[]> {
     byExercise.set(row.exercise_id, entry);
   }
 
-  return exercises.data.flatMap((exercise) => {
+  const list: ExerciseProgress[] = exercises.data.flatMap((exercise) => {
     const entry = byExercise.get(exercise.exercise_id);
     if (!entry?.latest) return [];
     return [
@@ -115,6 +136,26 @@ export async function getProgressOverview(): Promise<ExerciseProgress[]> {
       },
     ];
   });
+
+  // Agrupa por treino. Um exercício em dois treinos aparece nos dois; os que
+  // saíram de todos os treinos ficam em "Outros exercícios".
+  const byId = new Map(list.map((exercise) => [exercise.exerciseId, exercise]));
+  const grouped = new Set<string>();
+  const groups: ProgressGroup[] = [];
+  for (const workout of workouts.data) {
+    const items = [...(workout.workout_exercises ?? [])].sort((a, b) => a.position - b.position);
+    const inWorkout = items.flatMap((item) => {
+      const exercise = byId.get(item.exercise_id);
+      return exercise ? [exercise] : [];
+    });
+    if (inWorkout.length === 0) continue;
+    for (const exercise of inWorkout) grouped.add(exercise.exerciseId);
+    groups.push({ workoutId: workout.id, name: workout.name, exercises: inWorkout });
+  }
+  const others = list.filter((exercise) => !grouped.has(exercise.exerciseId));
+  if (others.length > 0) groups.push({ workoutId: null, name: "Outros exercícios", exercises: others });
+
+  return { exercises: list, groups };
 }
 
 // ---------------------------------------------------------------------------
