@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronDown, ChevronRight, ChevronUp, Dumbbell, Plus } from "lucide-react";
+import { ChevronRight, Dumbbell, Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { SubmitButton } from "@/components/submit-button";
+import { DragHandle, SortableList } from "@/components/sortable-list";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getWorkouts, type WorkoutSummary } from "@/lib/data/workouts";
 import { cn } from "@/lib/utils";
-import { moveWorkout } from "./actions";
+import { reorderWorkouts } from "./actions";
 
 export const metadata: Metadata = { title: "Treinos" };
 
@@ -45,29 +45,15 @@ async function WorkoutList() {
   }
 
   return (
-    <ol className="flex flex-col gap-3">
-      {workouts.map((workout, index) => (
-        <li key={workout.id}>
-          <WorkoutCard
-            workout={workout}
-            isFirst={index === 0}
-            isLast={index === workouts.length - 1}
-          />
-        </li>
-      ))}
-    </ol>
+    <SortableList
+      onReorder={reorderWorkouts}
+      labels={Object.fromEntries(workouts.map((workout) => [workout.id, workout.name]))}
+      items={workouts.map((workout) => ({ id: workout.id, node: <WorkoutCard workout={workout} /> }))}
+    />
   );
 }
 
-function WorkoutCard({
-  workout,
-  isFirst,
-  isLast,
-}: {
-  workout: WorkoutSummary;
-  isFirst: boolean;
-  isLast: boolean;
-}) {
+function WorkoutCard({ workout }: { workout: WorkoutSummary }) {
   return (
     <Card className="flex items-stretch gap-2 p-0">
       <Link
@@ -97,29 +83,8 @@ function WorkoutCard({
         <ChevronRight className="size-5 shrink-0 text-stone" aria-hidden />
       </Link>
 
-      <div className="flex flex-col justify-center border-l border-ink-line">
-        <form action={moveWorkout.bind(null, workout.id, "up")}>
-          <SubmitButton
-            variant="ghost"
-            size="icon"
-            className="rounded-none rounded-tr-2xl"
-            disabled={isFirst}
-            aria-label={`Mover ${workout.name} para cima`}
-          >
-            <ChevronUp className="size-5" aria-hidden />
-          </SubmitButton>
-        </form>
-        <form action={moveWorkout.bind(null, workout.id, "down")}>
-          <SubmitButton
-            variant="ghost"
-            size="icon"
-            className="rounded-none rounded-br-2xl"
-            disabled={isLast}
-            aria-label={`Mover ${workout.name} para baixo`}
-          >
-            <ChevronDown className="size-5" aria-hidden />
-          </SubmitButton>
-        </form>
+      <div className="flex items-center border-l border-ink-line px-1">
+        <DragHandle />
       </div>
     </Card>
   );

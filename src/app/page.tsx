@@ -5,10 +5,10 @@ import { cn } from "@/lib/utils";
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between gap-10 px-6 py-10">
-      <LogoWordmark title="Gradus" className="h-auto w-full max-w-72 self-start text-paper" />
-
-      <section className="flex flex-col gap-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-10 px-6 py-10">
+      {/* Logo junto do título, no centro da tela, onde o olhar já está */}
+      <section className="flex flex-1 flex-col justify-center gap-6">
+        <LogoWordmark title="Gradus" className="mb-2 h-auto w-full max-w-64 self-start text-paper" />
         <h1 className="font-display text-6xl uppercase leading-[0.9]">
           Registre.
           <br />

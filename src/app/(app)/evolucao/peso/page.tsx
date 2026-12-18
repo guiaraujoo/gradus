@@ -110,18 +110,18 @@ function Reminder({ data }: { data: BodyWeightOverview }) {
 }
 
 function Goal({ data }: { data: BodyWeightOverview }) {
-  const { goalKg, latest, first } = data;
+  const { goalKg, goalDate, latest, first, today } = data;
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-2xl uppercase">Meta de peso</h2>
         {goalKg === null ? <p className="text-sm text-stone">Defina o peso que você quer alcançar e acompanhe quanto falta.</p> : null}
       </div>
-      {goalKg !== null && latest ? <GoalProgress goalKg={goalKg} current={latest.weightKg} start={first?.weightKg ?? latest.weightKg} /> : null}
+      {goalKg !== null && latest ? <GoalProgress goalKg={goalKg} current={latest.weightKg} start={first?.weightKg ?? latest.weightKg} goalDate={goalDate} today={today} /> : null}
       {goalKg !== null && !latest ? (
         <p className="text-sm text-stone">Registre uma pesagem para acompanhar quanto falta.</p>
       ) : null}
-      <GoalForm goalKg={goalKg} />
+      <GoalForm goalKg={goalKg} goalDate={goalDate} today={today} />
     </Card>
   );
 }
@@ -130,7 +130,19 @@ function Goal({ data }: { data: BodyWeightOverview }) {
  * Quanto falta para a meta e o progresso desde a primeira pesagem.
  * Funciona para perder ou ganhar peso: a direção vem da posição da meta.
  */
-function GoalProgress({ goalKg, current, start }: { goalKg: number; current: number; start: number }) {
+function GoalProgress({
+  goalKg,
+  current,
+  start,
+  goalDate,
+  today,
+}: {
+  goalKg: number;
+  current: number;
+  start: number;
+  goalDate: string | null;
+  today: string;
+}) {
   const losing = goalKg < start || (goalKg === start && goalKg < current);
   const remaining = losing ? current - goalKg : goalKg - current;
   const reached = remaining <= 0.05;
@@ -174,6 +186,40 @@ function GoalProgress({ goalKg, current, start }: { goalKg: number; current: num
           <dd className="font-semibold text-acid">{formatKg(goalKg)}</dd>
         </div>
       </dl>
+      {goalDate && !reached ? <GoalDeadline goalDate={goalDate} today={today} remaining={remaining} /> : null}
+    </div>
+  );
+}
+
+/** Prazo da meta: tempo que falta e o ritmo semanal para chegar lá. */
+function GoalDeadline({ goalDate, today, remaining }: { goalDate: string; today: string; remaining: number }) {
+  const days = Math.round((asDate(goalDate).getTime() - asDate(today).getTime()) / 86_400_000);
+  const when = mediumDate.format(asDate(goalDate));
+
+  if (days < 0) {
+    return (
+      <p className="rounded-2xl bg-ink px-4 py-3 text-sm text-stone">
+        Prazo encerrado em {when}. Defina uma nova data para continuar acompanhando.
+      </p>
+    );
+  }
+
+  const weeks = days / 7;
+  const timeLeft =
+    days === 0 ? "termina hoje" : days < 14 ? `faltam ${plural(days, "dia", "dias")}` : `faltam ${plural(Math.round(weeks), "semana", "semanas")}`;
+  const pace = remaining / Math.max(weeks, 1);
+
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-3 text-sm">
+      <p>
+        <span className="text-stone">Até </span>
+        <span className="font-semibold">{when}</span>
+        <span className="block text-xs text-stone">{timeLeft}</span>
+      </p>
+      <p className="text-right">
+        <span className="font-semibold">≈ {kgNumber.format(pace)} kg</span>
+        <span className="block text-xs text-stone">por semana</span>
+      </p>
     </div>
   );
 }

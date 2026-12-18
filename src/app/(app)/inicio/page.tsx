@@ -145,8 +145,8 @@ function TodayWorkouts({ data }: { data: Dashboard }) {
       </h2>
 
       <div className="relative">
-        <Sparkle className="absolute top-0 right-1 size-5 text-acid" />
-        <div className="step-cut flex flex-col gap-4 bg-acid p-5 pt-7 text-ink">
+        <Sparkle className="absolute top-5 right-5 size-6 text-ink" />
+        <div className="flex flex-col gap-4 rounded-3xl bg-acid p-5 text-ink">
           <div className="flex flex-col gap-1">
             <span className="text-xs font-semibold uppercase tracking-wider text-ink/70">Próximo da sequência</span>
             <Link

@@ -15,6 +15,7 @@ export type Database = {
           weight_unit: string;
           weigh_in_weekday: number | null;
           weight_goal_kg: number | null;
+          weight_goal_date: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -25,6 +26,7 @@ export type Database = {
           weight_unit?: string;
           weigh_in_weekday?: number | null;
           weight_goal_kg?: number | null;
+          weight_goal_date?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -35,6 +37,7 @@ export type Database = {
           weight_unit?: string;
           weigh_in_weekday?: number | null;
           weight_goal_kg?: number | null;
+          weight_goal_date?: string | null;
           created_at?: string;
           updated_at?: string;
         };

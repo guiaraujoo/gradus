@@ -72,7 +72,13 @@ export function ExercisePicker({ action, exercises, muscleGroups, alreadyInWorko
         />
       </div>
 
-      <div className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none]" role="group" aria-label="Filtrar por grupo muscular">
+      {/* Faixa de grupos rolando de ponta a ponta: as bordas esmaecem (só na margem)
+          para indicar que há mais grupos, e o py evita cortar o contorno dos botões. */}
+      <div
+        className="-mx-5 -my-1 snap-x overflow-x-auto scroll-px-5 px-5 py-1 [mask-image:linear-gradient(to_right,transparent,black_1.25rem,black_calc(100%-1.25rem),transparent)] [scrollbar-width:none]"
+        role="group"
+        aria-label="Filtrar por grupo muscular"
+      >
         <div className="flex w-max gap-2">
           <FilterChip active={groupId === null} onClick={() => setGroupId(null)}>
             Todos
@@ -141,7 +147,12 @@ export function ExercisePicker({ action, exercises, muscleGroups, alreadyInWorko
             {state.error}
           </p>
         ) : null}
-        <SubmitButton disabled={selected.length === 0} pendingLabel="Adicionando…" className="w-full">
+        <SubmitButton
+          variant={selected.length === 0 ? "secondary" : "primary"}
+          disabled={selected.length === 0}
+          pendingLabel="Adicionando…"
+          className="w-full disabled:opacity-100 disabled:text-stone"
+        >
           {selected.length === 0
             ? "Selecione os exercícios"
             : `Adicionar ${selected.length} ${selected.length === 1 ? "exercício" : "exercícios"}`}
@@ -158,7 +169,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "h-9 whitespace-nowrap rounded-full px-4 text-sm font-medium ring-1 transition-colors",
+        "h-9 snap-start whitespace-nowrap rounded-full px-4 text-sm font-medium ring-1 transition-colors",
         active ? "bg-paper text-ink ring-paper" : "text-paper ring-ink-line hover:bg-ink-soft",
       )}
     >

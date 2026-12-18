@@ -36,6 +36,12 @@ async function SessionDetail({
   return (
     <>
       {inProgress ? <BackLink href="/inicio" label="Início" /> : <BackLink href="/historico" label="Histórico" />}
+      {query.aviso === "exercicio" && inProgress ? (
+        <p role="status" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acid">
+          <Check className="size-4" aria-hidden />
+          Exercício adicionado ao treino.
+        </p>
+      ) : null}
       {query.aviso === "salvo" && !inProgress ? (
         <p role="status" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acid">
           <Check className="size-4" aria-hidden />
@@ -76,12 +82,15 @@ async function SessionDetail({
         </Card>
       ) : null}
 
-      {/* A chave recria o componente quando a data muda: o "treino anterior" depende dela */}
+      {/* A chave recria o componente quando a data muda (o "treino anterior" depende
+          dela) ou quando entra um exercício novo no treino. As séries ainda não
+          enviadas ficam guardadas no aparelho e voltam ao recriar. */}
       <SessionLogger
-        key={session.startedAt}
+        key={`${session.startedAt}:${session.exercises.map((item) => item.exerciseId).join(",")}`}
         sessionId={session.id}
         inProgress={inProgress}
         exercises={session.exercises}
+        addExerciseHref={inProgress && session.workoutId ? `/sessoes/${session.id}/adicionar` : undefined}
       />
 
       {!inProgress ? (
