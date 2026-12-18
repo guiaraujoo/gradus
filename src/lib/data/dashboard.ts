@@ -1,4 +1,5 @@
 import "server-only";
+import { cardioLabel } from "@/lib/cardio";
 import { getCurrentUser } from "@/lib/auth";
 import { currentWeek, dayKey } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
@@ -23,6 +24,7 @@ export type Activity =
   | {
       kind: "cardio";
       id: string;
+      modality: string;
       title: string;
       startedAt: string;
       durationMinutes: number;
@@ -46,16 +48,6 @@ export type Dashboard = {
   activities: Activity[];
 };
 
-const CARDIO_LABELS: Record<string, string> = {
-  esteira: "Esteira",
-  bicicleta: "Bicicleta",
-  eliptico: "Elíptico",
-  escada: "Escada",
-  remo: "Remo",
-  corrida: "Corrida",
-  caminhada: "Caminhada",
-  outro: "Cardio",
-};
 
 export async function getDashboard(): Promise<Dashboard> {
   const user = await getCurrentUser();
@@ -149,7 +141,8 @@ export async function getDashboard(): Promise<Dashboard> {
       (item): Activity => ({
         kind: "cardio",
         id: item.id,
-        title: CARDIO_LABELS[item.modality] ?? "Cardio",
+        modality: item.modality,
+        title: cardioLabel(item.modality),
         startedAt: item.performed_at,
         durationMinutes: Number(item.duration_minutes),
       }),
