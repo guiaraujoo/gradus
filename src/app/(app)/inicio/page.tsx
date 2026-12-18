@@ -91,7 +91,7 @@ function WeekStrip({ week, sessionsThisWeek }: { week: Dashboard["week"]; sessio
           {sessionsThisWeek === 1 ? "treino" : "treinos"}
         </p>
       </div>
-      <ol className="grid grid-cols-7 gap-1.5">
+      <ol className="grid grid-cols-7 gap-2">
         {week.days.map((day, index) => {
           const done = trained.has(day);
           const isToday = day === week.todayKey;
@@ -101,7 +101,7 @@ function WeekStrip({ week, sessionsThisWeek }: { week: Dashboard["week"]; sessio
               key={day}
               aria-label={`${WEEKDAY_NAMES[index]}${isToday ? " (hoje)" : ""}: ${done ? "treinou" : isFuture ? "ainda não chegou" : "sem treino"}`}
               className={cn(
-                "flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold",
+                "flex h-16 flex-col items-center justify-center gap-1.5 rounded-xl text-xs font-semibold",
                 done ? "bg-acid text-ink" : "bg-ink-soft text-stone ring-1 ring-ink-line",
                 isToday && !done && "ring-2 ring-paper text-paper",
                 isFuture && "opacity-50",

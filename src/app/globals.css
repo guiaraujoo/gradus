@@ -68,6 +68,20 @@ input[type="number"] {
  * Recorte em degraus no canto superior direito: o "gradus" (degrau) da marca.
  * Usado em poucos blocos de destaque em verde ácido.
  */
+/* Versão menor dos degraus, para marcar uma palavra (tela inicial). */
+@utility step-cut-sm {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 2.25rem) 0,
+    calc(100% - 2.25rem) 0.625rem,
+    calc(100% - 1.125rem) 0.625rem,
+    calc(100% - 1.125rem) 1.25rem,
+    100% 1.25rem,
+    100% 100%,
+    0 100%
+  );
+}
+
 @utility step-cut {
   clip-path: polygon(
     0 0,

@@ -13,6 +13,7 @@ import { formatDelta, formatKg, plural } from "@/lib/utils";
 import { PeriodTabs } from "../period-tabs";
 import { TrendBadge, trendOf } from "../trend-badge";
 import { saveBodyWeight } from "./actions";
+import { GoalForm } from "./goal-form";
 import { WeekdayForm } from "./weekday-form";
 import { WeightForm } from "./weight-form";
 
@@ -63,6 +64,8 @@ async function Content({ searchParams }: Pick<Props, "searchParams">) {
         <WeightForm action={saveBodyWeight} today={data.today} submitLabel="Salvar pesagem" />
       </Card>
 
+      <Goal data={data} />
+
       {data.total === 0 ? (
         <Card className="py-8 text-center text-sm text-stone">
           Suas pesagens aparecem aqui, com o gráfico de evolução.
@@ -103,6 +106,75 @@ function Reminder({ data }: { data: BodyWeightOverview }) {
     <p className="text-sm text-stone">
       Próxima pesagem: {WEIGH_IN_DAYS[data.weighInWeekday]} ({daysUntil === 1 ? "amanhã" : `em ${daysUntil} dias`}).
     </p>
+  );
+}
+
+function Goal({ data }: { data: BodyWeightOverview }) {
+  const { goalKg, latest, first } = data;
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-display text-2xl uppercase">Meta de peso</h2>
+        {goalKg === null ? <p className="text-sm text-stone">Defina o peso que você quer alcançar e acompanhe quanto falta.</p> : null}
+      </div>
+      {goalKg !== null && latest ? <GoalProgress goalKg={goalKg} current={latest.weightKg} start={first?.weightKg ?? latest.weightKg} /> : null}
+      {goalKg !== null && !latest ? (
+        <p className="text-sm text-stone">Registre uma pesagem para acompanhar quanto falta.</p>
+      ) : null}
+      <GoalForm goalKg={goalKg} />
+    </Card>
+  );
+}
+
+/**
+ * Quanto falta para a meta e o progresso desde a primeira pesagem.
+ * Funciona para perder ou ganhar peso: a direção vem da posição da meta.
+ */
+function GoalProgress({ goalKg, current, start }: { goalKg: number; current: number; start: number }) {
+  const losing = goalKg < start || (goalKg === start && goalKg < current);
+  const remaining = losing ? current - goalKg : goalKg - current;
+  const reached = remaining <= 0.05;
+  const total = Math.abs(start - goalKg);
+  const progress = reached ? 1 : total === 0 ? 0 : Math.min(Math.max((total - remaining) / total, 0), 1);
+  const percent = Math.round(progress * 100);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="flex flex-wrap items-end gap-x-3 gap-y-1">
+        {reached ? (
+          <span className="font-display text-4xl uppercase leading-none text-acid">Meta atingida</span>
+        ) : (
+          <>
+            <span className="font-display text-5xl leading-none">{formatKg(remaining)}</span>
+            <span className="mb-1 text-sm text-stone">{losing ? "para perder" : "para ganhar"}</span>
+          </>
+        )}
+      </p>
+      <div
+        role="progressbar"
+        aria-label="Progresso da meta de peso"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-2.5 overflow-hidden rounded-full bg-ink-line"
+      >
+        <div className="h-full rounded-full bg-acid" style={{ width: `${percent}%` }} />
+      </div>
+      <dl className="grid grid-cols-3 text-xs">
+        <div>
+          <dt className="text-stone">Início</dt>
+          <dd className="font-semibold">{formatKg(start)}</dd>
+        </div>
+        <div className="text-center">
+          <dt className="text-stone">Atual</dt>
+          <dd className="font-semibold">{formatKg(current)}</dd>
+        </div>
+        <div className="text-right">
+          <dt className="text-stone">Meta</dt>
+          <dd className="font-semibold text-acid">{formatKg(goalKg)}</dd>
+        </div>
+      </dl>
+    </div>
   );
 }
 

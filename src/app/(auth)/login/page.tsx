@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: "Entrar" };
 export default function LoginPage() {
   return (
     <>
-      <header className="flex flex-col gap-3">
-        <h1 className="font-display text-6xl uppercase leading-[0.9]">
+      <header className="flex flex-col gap-2">
+        <h1 className="font-display text-[2.75rem] uppercase leading-[0.9]">
           Bora
           <br />
           <span className="text-acid">treinar.</span>

@@ -17,7 +17,7 @@ export function SignupForm() {
   }
 
   return (
-    <form action={action} className="flex flex-col gap-5" noValidate>
+    <form action={action} className="flex flex-col gap-3" noValidate>
       <FormField
         label="Nome"
         name="name"
@@ -25,6 +25,7 @@ export function SignupForm() {
         maxLength={60}
         defaultValue={state.values?.name}
         errors={state.fieldErrors?.name}
+        className="h-11"
         required
       />
       <FormField
@@ -36,6 +37,7 @@ export function SignupForm() {
         placeholder="voce@email.com"
         defaultValue={state.values?.email}
         errors={state.fieldErrors?.email}
+        className="h-11"
         required
       />
       <FormField
@@ -45,6 +47,7 @@ export function SignupForm() {
         autoComplete="new-password"
         placeholder="Mínimo de 8 caracteres"
         errors={state.fieldErrors?.password}
+        className="h-11"
         required
       />
       <FormField
@@ -53,6 +56,7 @@ export function SignupForm() {
         type="password"
         autoComplete="new-password"
         errors={state.fieldErrors?.confirmPassword}
+        className="h-11"
         required
       />
       {state.error ? (

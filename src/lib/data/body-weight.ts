@@ -23,6 +23,10 @@ export type BodyWeightOverview = {
   today: string;
   /** 0 = domingo ... 6 = sábado; null = sem dia definido. */
   weighInWeekday: number | null;
+  /** Meta de peso em kg; null = sem meta. */
+  goalKg: number | null;
+  /** Primeira pesagem de todo o histórico: ponto de partida da meta. */
+  first: BodyWeight | null;
   /** As duas pesagens mais recentes, de todo o histórico. */
   latest: BodyWeight | null;
   previous: BodyWeight | null;
@@ -52,8 +56,8 @@ export async function getBodyWeightOverview(period: Period): Promise<BodyWeightO
     recordsQuery = recordsQuery.gte("measured_on", since.toISOString().slice(0, 10));
   }
 
-  const [profile, recent, total, records] = await Promise.all([
-    supabase.from("profiles").select("weigh_in_weekday").eq("id", user.id).maybeSingle(),
+  const [profile, recent, total, records, first] = await Promise.all([
+    supabase.from("profiles").select("weigh_in_weekday, weight_goal_kg").eq("id", user.id).maybeSingle(),
     supabase
       .from("body_weights")
       .select("id, measured_on, weight_kg, notes")
@@ -62,8 +66,15 @@ export async function getBodyWeightOverview(period: Period): Promise<BodyWeightO
       .limit(2),
     supabase.from("body_weights").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     recordsQuery,
+    supabase
+      .from("body_weights")
+      .select("id, measured_on, weight_kg, notes")
+      .eq("user_id", user.id)
+      .order("measured_on", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
   ]);
-  for (const result of [profile, recent, total, records]) {
+  for (const result of [profile, recent, total, records, first]) {
     if (result.error) throw new Error(`Erro ao carregar peso corporal: ${result.error.message}`);
   }
 
@@ -71,6 +82,8 @@ export async function getBodyWeightOverview(period: Period): Promise<BodyWeightO
   return {
     today,
     weighInWeekday: profile.data?.weigh_in_weekday ?? null,
+    goalKg: profile.data?.weight_goal_kg == null ? null : Number(profile.data.weight_goal_kg),
+    first: first.data ? toBodyWeight(first.data) : null,
     latest: recentRows[0] ?? null,
     previous: recentRows[1] ?? null,
     total: total.count ?? 0,
