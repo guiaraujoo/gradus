@@ -81,3 +81,27 @@ input[type="number"] {
   );
 }
 
+
+/*
+ * Campos de data no iPhone: o Safari dá a eles visual nativo e uma largura
+ * mínima própria, o que fazia o campo sair do cartão e perder o fundo.
+ * Aqui eles passam a seguir o mesmo tamanho e estilo dos outros campos.
+ */
+@layer base {
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value {
+    margin: 0;
+    text-align: left;
+  }
+}
