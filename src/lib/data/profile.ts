@@ -1,5 +1,5 @@
 import "server-only";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 export type Profile = {
@@ -13,20 +13,26 @@ export type Profile = {
 
 /** Perfil completo do usuário logado (F09). */
 export async function getProfile(): Promise<Profile> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("created_at, weigh_in_weekday")
+    .select("name, role, created_at, weigh_in_weekday")
     .eq("id", user.id)
     .single();
   if (error) throw new Error(`Erro ao carregar perfil: ${error.message}`);
-  return { ...user, createdAt: data.created_at, weighInWeekday: data.weigh_in_weekday };
+  return {
+    ...user,
+    name: data.name ?? "",
+    role: data.role === "admin" ? "admin" : "user",
+    createdAt: data.created_at,
+    weighInWeekday: data.weigh_in_weekday,
+  };
 }
 
 /** Totais da conta, para o resumo do perfil. */
 export async function getProfileTotals() {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const count = { count: "exact", head: true } as const;
   const [sessions, cardio, weights] = await Promise.all([

@@ -4,7 +4,7 @@ import { Clock } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { getPendingEmail } from "@/lib/data/profile";
 import { EmailForm } from "../profile-forms";
 
@@ -23,7 +23,7 @@ export default function EmailPage() {
 }
 
 async function Content() {
-  const [user, pending] = await Promise.all([getCurrentUser(), getPendingEmail()]);
+  const [user, pending] = await Promise.all([getSessionUser(), getPendingEmail()]);
   return (
     <>
       <Card className="flex flex-col gap-1">

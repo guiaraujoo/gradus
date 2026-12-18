@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { HISTORY_PAGE_SIZE, type Page } from "@/lib/data/history";
 import { createClient } from "@/lib/supabase/server";
 
@@ -89,7 +89,7 @@ export function cardioStats(cardio: Cardio) {
 }
 
 export async function getCardioHistory(before: string | null): Promise<Page<Cardio>> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   let query = supabase
     .from("cardio_sessions")
@@ -109,7 +109,7 @@ export async function getCardioHistory(before: string | null): Promise<Page<Card
 
 /** Totais dos últimos 7 dias. */
 export async function getCardioWeek() {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const { data, error } = await supabase
@@ -128,7 +128,7 @@ export async function getCardioWeek() {
 
 export async function getCardio(id: string): Promise<Cardio | null> {
   if (!z.uuid().safeParse(id).success) return null;
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("cardio_sessions")

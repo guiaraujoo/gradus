@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { PERIODS, type Period } from "@/lib/data/progress";
 import { dayKey } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
@@ -35,7 +35,7 @@ export type BodyWeightOverview = {
 const MAX_RECORDS = 1000;
 
 export async function getBodyWeightOverview(period: Period): Promise<BodyWeightOverview> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const today = dayKey(new Date());
 
@@ -80,7 +80,7 @@ export async function getBodyWeightOverview(period: Period): Promise<BodyWeightO
 
 export async function getBodyWeight(id: string): Promise<(BodyWeight & { today: string }) | null> {
   if (!z.uuid().safeParse(id).success) return null;
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("body_weights")

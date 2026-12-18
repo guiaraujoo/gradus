@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 /*
@@ -108,7 +108,7 @@ export async function createWorkout(_prev: FormState, formData: FormData): Promi
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
   }
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   // Novo treino vai para o fim da lista
@@ -169,7 +169,7 @@ export async function deleteWorkout(workoutId: string) {
 export async function moveWorkout(workoutId: string, direction: "up" | "down") {
   const id = idSchema.parse(workoutId);
   const dir = directionSchema.parse(direction);
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   const { data, error } = await supabase

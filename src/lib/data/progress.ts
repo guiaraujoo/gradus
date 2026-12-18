@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 /** Números de um exercício numa sessão finalizada. */
@@ -73,7 +73,7 @@ export type ExerciseProgress = {
 };
 
 export async function getProgressOverview(): Promise<ExerciseProgress[]> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   const [exercises, stats] = await Promise.all([
@@ -162,7 +162,7 @@ export async function getExerciseProgress(
   compare: { a?: string; b?: string },
 ): Promise<ExerciseProgressDetail | null> {
   if (!z.uuid().safeParse(exerciseId).success) return null;
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
 
   const days = PERIODS.find((item) => item.value === period)?.days ?? null;

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { dayKey } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
@@ -63,7 +63,7 @@ export async function saveBodyWeight(_prev: WeightFormState, formData: FormData)
   const parsed = weightSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { weightKg, measuredOn, notes } = parsed.data;
 
@@ -97,7 +97,7 @@ export async function updateBodyWeight(id: string, _prev: WeightFormState, formD
   const parsed = weightSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { weightKg, measuredOn, notes } = parsed.data;
 
@@ -121,7 +121,7 @@ export async function updateBodyWeight(id: string, _prev: WeightFormState, formD
 }
 
 export async function deleteBodyWeight(id: string) {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { error } = await supabase.from("body_weights").delete().eq("id", z.uuid().parse(id)).eq("user_id", user.id);
   if (error) throw new Error(`Erro ao excluir pesagem: ${error.message}`);
@@ -139,7 +139,7 @@ export async function setWeighInWeekday(_prev: WeekdayState, formData: FormData)
     .safeParse(raw);
   if (!parsed.success) return { error: "Dia inválido." };
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
