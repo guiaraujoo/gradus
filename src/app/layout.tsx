@@ -17,7 +17,8 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: {
     default: "Gradus",
-    template: "%s · Gradus",
+    // A aba do navegador mostra só o nome do app, em qualquer página.
+    template: "Gradus",
   },
   description: "Registre seus treinos e acompanhe sua progressão de carga.",
   applicationName: "Gradus",
