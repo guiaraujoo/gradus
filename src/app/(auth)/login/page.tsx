@@ -23,7 +23,7 @@ export default function LoginPage() {
 
       <p className="text-center text-sm text-stone">
         Ainda não tem conta?{" "}
-        <Link href="/cadastro" className="font-semibold text-paper underline underline-offset-4">
+        <Link href="/cadastro" className="hit-area font-semibold text-paper underline underline-offset-4">
           Criar conta
         </Link>
       </p>

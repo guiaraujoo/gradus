@@ -75,7 +75,7 @@ function WorkoutCard({
         className="flex min-w-0 flex-1 items-center gap-3 rounded-l-2xl p-4 hover:bg-ink-line/40"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <p className="truncate font-display text-2xl uppercase leading-none">{workout.name}</p>
+          <p className="line-clamp-2 break-words font-display text-2xl uppercase leading-none">{workout.name}</p>
           <p className="text-sm text-stone">
             {workout.exerciseCount === 0
               ? "Sem exercícios"

@@ -65,7 +65,7 @@ function ActiveSessionBanner({ session }: { session: NonNullable<Dashboard["acti
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-xs font-semibold uppercase tracking-wider">Treino em andamento</span>
-        <span className="block truncate font-display text-2xl uppercase leading-tight">{session.workoutName}</span>
+        <span className="line-clamp-2 break-words font-display text-2xl uppercase leading-tight">{session.workoutName}</span>
         <span className="block text-sm">Começou às {formatTime(session.startedAt)}</span>
       </span>
       <span className="flex items-center gap-1 font-semibold">
@@ -160,7 +160,7 @@ function TodayWorkouts({ data }: { data: Dashboard }) {
             <li key={workout.id}>
               <Card className="flex items-center gap-3 p-4">
                 <Link href={`/treinos/${workout.id}`} className="min-w-0 flex-1">
-                  <span className="block truncate font-display text-xl uppercase leading-tight">{workout.name}</span>
+                  <span className="line-clamp-2 break-words font-display text-xl uppercase leading-tight">{workout.name}</span>
                   <WorkoutMeta workout={workout} />
                 </Link>
                 <StartButton workout={workout} blocked={blocked} />
@@ -185,7 +185,7 @@ function CardioShortcut() {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-display text-xl uppercase leading-tight">Registrar cardio</span>
-        <span className="block truncate text-sm text-stone">Esteira, bike, corrida, elíptico...</span>
+        <span className="block text-sm text-stone">Esteira, bike, corrida, elíptico...</span>
       </span>
       <Plus className="size-5 shrink-0 text-violet-soft" aria-hidden />
     </Link>
@@ -199,7 +199,7 @@ function WorkoutMeta({ workout }: { workout: WorkoutSummary }) {
       : `${workout.exerciseCount} ${workout.exerciseCount === 1 ? "exercício" : "exercícios"}`,
     workout.muscleGroups.slice(0, 3).join(", "),
   ].filter(Boolean);
-  return <span className="block truncate text-sm text-stone">{parts.join(" · ")}</span>;
+  return <span className="block text-sm text-stone">{parts.join(" · ")}</span>;
 }
 
 function StartButton({ workout, blocked, primary }: { workout: WorkoutSummary; blocked: boolean; primary?: boolean }) {
@@ -267,7 +267,7 @@ function Stats({ data }: { data: Dashboard }) {
             <dd className="text-xs text-stone">{tile.detail}</dd>
             {tile.href ? (
               <dd>
-                <Link href={tile.href} className="inline-flex items-center gap-1 text-xs font-semibold text-acid hover:underline">
+                <Link href={tile.href} className="hit-area inline-flex items-center gap-1 text-xs font-semibold text-acid hover:underline">
                   {tile.linkLabel}
                   <ArrowRight className="size-3.5" aria-hidden />
                 </Link>
@@ -287,7 +287,7 @@ function RecentActivity({ activities, now }: { activities: Activity[]; now: Date
         <h2 id="atividades-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
           Atividades recentes
         </h2>
-        <Link href="/historico" className="inline-flex items-center gap-1 text-sm font-semibold text-acid hover:underline">
+        <Link href="/historico" className="hit-area inline-flex items-center gap-1 text-sm font-semibold text-acid hover:underline">
           Ver histórico
           <ArrowRight className="size-4" aria-hidden />
         </Link>
@@ -316,7 +316,7 @@ function RecentActivity({ activities, now }: { activities: Activity[]; now: Date
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{activity.title}</span>
+                  <span className="line-clamp-2 break-words font-semibold">{activity.title}</span>
                   <span className="block text-sm text-stone">{detail}</span>
                 </span>
                 <span className="shrink-0 text-sm text-stone">{relativeDay(activity.startedAt, now)}</span>

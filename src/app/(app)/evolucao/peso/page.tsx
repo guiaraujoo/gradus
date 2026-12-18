@@ -138,7 +138,7 @@ function Indicators({ data }: { data: BodyWeightOverview }) {
       </Card>
       <Card className="flex flex-col gap-1.5 p-3">
         <dt className="text-[11px] font-medium uppercase tracking-wider text-stone">Mín. · Máx.</dt>
-        <dd className="truncate font-display text-3xl leading-none">
+        <dd className="font-display text-3xl leading-none break-words">
           {weights.length > 0 ? `${kgNumber.format(Math.min(...weights))}–${kgNumber.format(Math.max(...weights))}` : "—"}
         </dd>
         <dd className="text-xs text-stone">kg · {plural(records.length, "pesagem", "pesagens")} no período</dd>
@@ -197,7 +197,7 @@ function RecordList({ records }: { records: BodyWeight[] }) {
                     {mediumDate.format(asDate(record.measuredOn))}
                     <span className="font-normal text-stone"> · {weekdayShort.format(asDate(record.measuredOn)).replace(".", "")}</span>
                   </span>
-                  {record.notes ? <span className="block truncate text-sm text-stone">{record.notes}</span> : null}
+                  {record.notes ? <span className="block text-sm text-stone">{record.notes}</span> : null}
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   <span className="font-display text-xl leading-none">{formatKg(record.weightKg)}</span>

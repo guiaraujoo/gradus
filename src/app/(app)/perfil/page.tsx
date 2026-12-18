@@ -156,8 +156,8 @@ function SettingsRow({
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ink text-stone">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-[11px] font-medium uppercase tracking-wider text-stone">{label}</span>
-        <span className="block truncate font-semibold">{value}</span>
-        {detail ? <span className="block truncate text-sm text-stone">{detail}</span> : null}
+        <span className="line-clamp-2 break-words font-semibold">{value}</span>
+        {detail ? <span className="block text-sm text-stone">{detail}</span> : null}
       </span>
       <ChevronRight className="size-5 shrink-0 text-stone" aria-hidden />
     </Link>

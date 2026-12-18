@@ -50,7 +50,8 @@ Escolha **uma** das opções:
 2. `supabase/migrations/20261218000000_catalogo_somente_admin.sql`
 3. `supabase/migrations/20261219000000_historico.sql`
 4. `supabase/migrations/20261220000000_progressao.sql`
-5. `supabase/seed.sql` (catálogo inicial de exercícios)
+5. `supabase/migrations/20261221000000_revisao.sql` (regras de segurança da revisão geral)
+6. `supabase/seed.sql` (catálogo inicial de exercícios)
 
 > Sempre que surgir um arquivo novo em `supabase/migrations/`, rode-o no SQL Editor, na ordem do nome (data).
 

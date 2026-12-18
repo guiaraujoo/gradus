@@ -63,7 +63,7 @@ async function SessionDetail({
           ].map((stat) => (
             <Card key={stat.label} className="flex flex-col gap-1 p-3">
               <dt className="text-[11px] font-medium uppercase tracking-wider text-stone">{stat.label}</dt>
-              <dd className="truncate font-display text-2xl leading-none">{stat.value}</dd>
+              <dd className="font-display text-2xl leading-none break-words">{stat.value}</dd>
             </Card>
           ))}
         </dl>

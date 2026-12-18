@@ -45,6 +45,18 @@ export async function startSession(workoutId: string) {
     .insert({ user_id: user.id, workout_id: workout.id, workout_name: workout.name })
     .select("id")
     .single();
+
+  // Dois toques seguidos (ou outro aparelho) já iniciaram uma sessão: vai para ela
+  if (error?.code === "23505") {
+    const { data: started } = await supabase
+      .from("workout_sessions")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("status", "in_progress")
+      .limit(1)
+      .maybeSingle();
+    if (started) redirect(`/sessoes/${started.id}`);
+  }
   if (error || !session) throw new Error(`Erro ao iniciar sessão: ${error?.message}`);
 
   refreshAppPages();

@@ -80,7 +80,7 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           )}
           <Link
             href={`/historico/exercicios/${data.exerciseId}`}
-            className="inline-flex items-center gap-1 self-start text-sm font-semibold text-acid hover:underline"
+            className="hit-area inline-flex items-center gap-1 self-start text-sm font-semibold text-acid hover:underline"
           >
             Ver todas as séries no histórico
             <ArrowRight className="size-4" aria-hidden />
@@ -243,7 +243,7 @@ function Tile({
     <Card className="flex flex-col gap-1.5 p-3">
       <dt className="text-[11px] font-medium uppercase tracking-wider text-stone">{label}</dt>
       <dd className="flex flex-col gap-1.5">
-        <span className="truncate font-display text-3xl leading-none">{value}</span>
+        <span className="font-display text-3xl leading-none break-words">{value}</span>
         {hint ? <span className="text-xs text-stone">{hint}</span> : null}
         {children ? <span className="flex flex-wrap items-center gap-1.5">{children}</span> : null}
       </dd>
@@ -427,10 +427,10 @@ function SessionList({ sessions, basePath, period }: { sessions: SessionStat[]; 
           const content = (
             <>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">
+                <span className="line-clamp-2 break-words font-semibold">
                   {formatShortDate(session.startedAt)} · {session.workoutName}
                 </span>
-                <span className="block truncate text-sm text-stone">
+                <span className="block text-sm text-stone">
                   {[
                     plural(session.setCount, "série"),
                     plural(session.totalReps, "rep", "reps"),

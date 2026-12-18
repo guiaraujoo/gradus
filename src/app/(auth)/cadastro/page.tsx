@@ -20,7 +20,7 @@ export default function SignupPage() {
 
       <p className="text-center text-sm text-stone">
         Já tem conta?{" "}
-        <Link href="/login" className="font-semibold text-paper underline underline-offset-4">
+        <Link href="/login" className="hit-area font-semibold text-paper underline underline-offset-4">
           Entrar
         </Link>
       </p>

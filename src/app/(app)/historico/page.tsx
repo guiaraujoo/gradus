@@ -121,7 +121,7 @@ function SessionItem({ session }: { session: SessionSummary }) {
         </span>
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{session.workoutName}</span>
+        <span className="line-clamp-2 break-words font-semibold">{session.workoutName}</span>
         <span className="block text-sm text-stone">
           {inProgress ? (
             <span className="font-semibold text-acid">Em andamento</span>
@@ -129,7 +129,7 @@ function SessionItem({ session }: { session: SessionSummary }) {
             `${formatTime(session.startedAt)} · ${formatDuration(session.startedAt, session.finishedAt ?? session.startedAt)}`
           )}
         </span>
-        <span className="block truncate text-sm text-stone">{totals}</span>
+        <span className="block text-sm text-stone">{totals}</span>
       </span>
       <ChevronRight className="size-5 shrink-0 text-stone" aria-hidden />
     </Link>

@@ -86,7 +86,7 @@ async function CardioDetail({
         {tiles.map((tile) => (
           <Card key={tile.label} className="flex flex-col gap-1 p-3">
             <dt className="text-[11px] font-medium uppercase tracking-wider text-stone">{tile.label}</dt>
-            <dd className="truncate font-display text-3xl leading-none">{tile.value}</dd>
+            <dd className="font-display text-3xl leading-none break-words">{tile.value}</dd>
             {tile.detail ? <dd className="text-xs text-stone">{tile.detail}</dd> : null}
           </Card>
         ))}
