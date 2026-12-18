@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, CloudOff, Copy, History, Loader2, MoreHorizontal, Plus, RotateCw, Sparkles } from "lucide-react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { SubmitButton } from "@/components/submit-button";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { PreviousPerformance, SessionExercise } from "@/lib/data/sessions";
@@ -41,6 +41,8 @@ type Props = {
   sessionId: string;
   inProgress: boolean;
   exercises: SessionExercise[];
+  /** Link para adicionar exercícios sem sair do treino (só com treino em andamento). */
+  addExerciseHref?: string;
 };
 
 /**
@@ -51,7 +53,7 @@ type Props = {
  * academia cair, nada se perde: ela é reenviada quando a conexão voltar,
  * inclusive depois de recarregar a página.
  */
-export function SessionLogger({ sessionId, inProgress, exercises: initialExercises }: Props) {
+export function SessionLogger({ sessionId, inProgress, exercises: initialExercises, addExerciseHref }: Props) {
   const [exercises, setExercises] = useState<LocalExercise[]>(initialExercises);
   const [status, setStatus] = useState<SyncStatus>("saved");
   const [pendingCount, setPendingCount] = useState(0);
@@ -317,6 +319,16 @@ export function SessionLogger({ sessionId, inProgress, exercises: initialExercis
           ))}
         </ol>
       )}
+
+      {inProgress && addExerciseHref ? (
+        <Card className="flex items-center gap-3 border border-dashed border-ink-line bg-transparent p-4 ring-0">
+          <p className="min-w-0 flex-1 text-sm text-stone">Esqueceu ou fez algum exercício a mais?</p>
+          <Link href={addExerciseHref} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
+            <Plus className="size-4" aria-hidden />
+            Adicionar exercício
+          </Link>
+        </Card>
+      ) : null}
 
       {inProgress ? (
         <div className="flex flex-col gap-3">

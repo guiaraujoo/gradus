@@ -25,6 +25,8 @@ export type BodyWeightOverview = {
   weighInWeekday: number | null;
   /** Meta de peso em kg; null = sem meta. */
   goalKg: number | null;
+  /** Prazo da meta ("2027-03-30"); null = sem prazo. */
+  goalDate: string | null;
   /** Primeira pesagem de todo o histórico: ponto de partida da meta. */
   first: BodyWeight | null;
   /** As duas pesagens mais recentes, de todo o histórico. */
@@ -57,7 +59,7 @@ export async function getBodyWeightOverview(period: Period): Promise<BodyWeightO
   }
 
   const [profile, recent, total, records, first] = await Promise.all([
-    supabase.from("profiles").select("weigh_in_weekday, weight_goal_kg").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("weigh_in_weekday, weight_goal_kg, weight_goal_date").eq("id", user.id).maybeSingle(),
     supabase
       .from("body_weights")
       .select("id, measured_on, weight_kg, notes")
@@ -83,6 +85,7 @@ export async function getBodyWeightOverview(period: Period): Promise<BodyWeightO
     today,
     weighInWeekday: profile.data?.weigh_in_weekday ?? null,
     goalKg: profile.data?.weight_goal_kg == null ? null : Number(profile.data.weight_goal_kg),
+    goalDate: profile.data?.weight_goal_date ?? null,
     first: first.data ? toBodyWeight(first.data) : null,
     latest: recentRows[0] ?? null,
     previous: recentRows[1] ?? null,

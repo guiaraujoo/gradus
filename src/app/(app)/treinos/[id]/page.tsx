@@ -2,15 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronDown, ChevronUp, Pencil, Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { ConfirmAction } from "@/components/confirm-action";
-import { SubmitButton } from "@/components/submit-button";
+import { DragHandle, SortableList } from "@/components/sortable-list";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getWorkout, type WorkoutExerciseItem } from "@/lib/data/workouts";
 import { cn } from "@/lib/utils";
-import { deleteWorkout, moveWorkoutExercise, removeWorkoutExercise } from "../actions";
+import { deleteWorkout, removeWorkoutExercise, reorderWorkoutExercises } from "../actions";
 import { RemoveExerciseButton } from "./remove-exercise-button";
 import { ExerciseTargetsForm } from "./exercise-targets-form";
 
@@ -66,19 +66,11 @@ async function WorkoutDetail({ params }: { params: PageProps<"/treinos/[id]">["p
             Nenhum exercício ainda. Adicione os exercícios deste treino.
           </Card>
         ) : (
-          <ol className="flex flex-col gap-3">
-            {exercises.map((item, index) => (
-              <li key={item.id}>
-                <ExerciseRow
-                  workoutId={workout.id}
-                  item={item}
-                  number={index + 1}
-                  isFirst={index === 0}
-                  isLast={index === exercises.length - 1}
-                />
-              </li>
-            ))}
-          </ol>
+          <SortableList
+            onReorder={reorderWorkoutExercises.bind(null, workout.id)}
+            labels={Object.fromEntries(exercises.map((item) => [item.id, item.exercise.name]))}
+            items={exercises.map((item) => ({ id: item.id, node: <ExerciseRow item={item} /> }))}
+          />
         )}
 
         <Link
@@ -101,26 +93,12 @@ async function WorkoutDetail({ params }: { params: PageProps<"/treinos/[id]">["p
   );
 }
 
-function ExerciseRow({
-  workoutId,
-  item,
-  number,
-  isFirst,
-  isLast,
-}: {
-  workoutId: string;
-  item: WorkoutExerciseItem;
-  number: number;
-  isFirst: boolean;
-  isLast: boolean;
-}) {
+function ExerciseRow({ item }: { item: WorkoutExerciseItem }) {
   const { exercise } = item;
   return (
     <Card className="flex flex-col gap-4 p-4">
       <div className="flex items-start gap-3">
-        <span className="font-display text-3xl leading-none text-acid" aria-hidden>
-          {String(number).padStart(2, "0")}
-        </span>
+        <DragHandle className="-mt-2 -ml-2" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold leading-tight">{exercise.name}</p>
           <p className="text-sm text-stone">
@@ -128,16 +106,6 @@ function ExerciseRow({
           </p>
         </div>
         <div className="-mr-2 -mt-2 flex items-center">
-          <form action={moveWorkoutExercise.bind(null, workoutId, item.id, "up")}>
-            <SubmitButton variant="ghost" size="icon" disabled={isFirst} aria-label={`Mover ${exercise.name} para cima`}>
-              <ChevronUp className="size-5" aria-hidden />
-            </SubmitButton>
-          </form>
-          <form action={moveWorkoutExercise.bind(null, workoutId, item.id, "down")}>
-            <SubmitButton variant="ghost" size="icon" disabled={isLast} aria-label={`Mover ${exercise.name} para baixo`}>
-              <ChevronDown className="size-5" aria-hidden />
-            </SubmitButton>
-          </form>
           <RemoveExerciseButton action={removeWorkoutExercise.bind(null, item.id)} exerciseName={exercise.name} />
         </div>
       </div>

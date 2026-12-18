@@ -151,23 +151,46 @@ export async function setWeighInWeekday(_prev: WeekdayState, formData: FormData)
   return { savedAt: Date.now() };
 }
 
-export type GoalState = { error?: string; savedAt?: number; values?: { goalKg: string } };
+export type GoalState = { error?: string; savedAt?: number; values?: { goalKg: string; goalDate: string } };
 
-/** Meta de peso (opcional). Campo vazio, ou o botão "Remover meta", apaga a meta. */
+/**
+ * Meta de peso (opcional), com prazo opcional. Campo de peso vazio, ou o botão
+ * "Remover meta", apaga a meta e o prazo.
+ */
 export async function setWeightGoal(_prev: GoalState, formData: FormData): Promise<GoalState> {
-  const raw = formData.get("intent") === "remove" ? "" : String(formData.get("goalKg") ?? "").trim();
+  const remove = formData.get("intent") === "remove";
+  const rawKg = remove ? "" : String(formData.get("goalKg") ?? "").trim();
+  const rawDate = remove ? "" : String(formData.get("goalDate") ?? "").trim();
+  const values = { goalKg: rawKg, goalDate: rawDate };
+
   let goal: number | null = null;
-  if (raw !== "") {
-    const value = raw.replace(",", ".");
-    if (!/^\d{1,3}(\.\d{1,2})?$/.test(value)) return { error: "Use números, como 70,5.", values: { goalKg: raw } };
+  if (rawKg !== "") {
+    const value = rawKg.replace(",", ".");
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(value)) return { error: "Use números, como 70,5.", values };
     goal = Number(value);
-    if (goal < 20 || goal > 400) return { error: "A meta precisa estar entre 20 e 400 kg.", values: { goalKg: raw } };
+    if (goal < 20 || goal > 400) return { error: "A meta precisa estar entre 20 e 400 kg.", values };
+  }
+
+  let date: string | null = null;
+  if (rawDate !== "") {
+    if (goal === null) return { error: "Informe o peso da meta.", values };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate) || Number.isNaN(Date.parse(rawDate)) || rawDate < "2000-01-01" || rawDate > "2100-12-31") {
+      return { error: "Data inválida.", values };
+    }
+    // Um prazo já salvo pode ter passado; só um prazo novo precisa ser futuro
+    if (rawDate < dayKey(new Date()) && rawDate !== String(formData.get("savedDate") ?? "")) {
+      return { error: "Escolha uma data a partir de hoje.", values };
+    }
+    date = rawDate;
   }
 
   const user = await getSessionUser();
   const supabase = await createClient();
-  const { error } = await supabase.from("profiles").update({ weight_goal_kg: goal }).eq("id", user.id);
-  if (error) return { error: "Não foi possível salvar a meta.", values: { goalKg: raw } };
+  const { error } = await supabase
+    .from("profiles")
+    .update({ weight_goal_kg: goal, weight_goal_date: goal === null ? null : date })
+    .eq("id", user.id);
+  if (error) return { error: "Não foi possível salvar a meta.", values };
 
   refresh();
   return { savedAt: Date.now() };

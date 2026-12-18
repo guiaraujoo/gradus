@@ -21,7 +21,6 @@ export type FormState = {
 };
 
 const idSchema = z.uuid("Identificador inválido.");
-const directionSchema = z.enum(["up", "down"]);
 
 const workoutSchema = z.object({
   name: z
@@ -70,29 +69,27 @@ function fieldsFrom(formData: FormData, keys: string[]) {
 }
 
 /**
- * Reordena uma lista trocando o item de lugar com o vizinho e grava as novas
- * posições (0, 1, 2...) apenas nas linhas que mudaram.
+ * Grava uma ordem completa (arrastar e soltar). A lista enviada precisa ter
+ * exatamente os mesmos itens que estão no banco; só as posições mudam.
  */
-async function swapPosition(
+async function savePositions(
   table: "workouts" | "workout_exercises",
   rows: { id: string; position: number }[],
-  id: string,
-  direction: "up" | "down",
+  orderedIds: unknown,
 ) {
-  const index = rows.findIndex((row) => row.id === id);
-  const target = direction === "up" ? index - 1 : index + 1;
-  if (index === -1 || target < 0 || target >= rows.length) return;
-
-  const reordered = [...rows];
-  [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
-
+  const ids = z.array(idSchema).max(200).parse(orderedIds);
+  const current = new Set(rows.map((row) => row.id));
+  if (ids.length !== current.size || new Set(ids).size !== ids.length || !ids.every((id) => current.has(id))) {
+    throw new Error("A lista mudou. Recarregue a página e tente de novo.");
+  }
+  const positionOf = new Map(rows.map((row) => [row.id, row.position]));
   const supabase = await createClient();
-  const updates = reordered
-    .map((row, position) => ({ id: row.id, position, changed: row.position !== position }))
-    .filter((row) => row.changed)
-    .map((row) => supabase.from(table).update({ position: row.position }).eq("id", row.id));
-
-  const results = await Promise.all(updates);
+  const results = await Promise.all(
+    ids
+      .map((id, position) => ({ id, position }))
+      .filter(({ id, position }) => positionOf.get(id) !== position)
+      .map(({ id, position }) => supabase.from(table).update({ position }).eq("id", id)),
+  );
   const failed = results.find((result) => result.error);
   if (failed?.error) throw new Error(`Erro ao reordenar: ${failed.error.message}`);
 }
@@ -166,21 +163,13 @@ export async function deleteWorkout(workoutId: string) {
   redirect("/treinos");
 }
 
-export async function moveWorkout(workoutId: string, direction: "up" | "down") {
-  const id = idSchema.parse(workoutId);
-  const dir = directionSchema.parse(direction);
+/** Nova ordem dos treinos, vinda do arrastar e soltar. */
+export async function reorderWorkouts(orderedIds: string[]) {
   const user = await getSessionUser();
   const supabase = await createClient();
-
-  const { data, error } = await supabase
-    .from("workouts")
-    .select("id, position")
-    .eq("user_id", user.id)
-    .order("position")
-    .order("created_at");
+  const { data, error } = await supabase.from("workouts").select("id, position").eq("user_id", user.id);
   if (error) throw new Error(`Erro ao reordenar: ${error.message}`);
-
-  await swapPosition("workouts", data ?? [], id, dir);
+  await savePositions("workouts", data ?? [], orderedIds);
   refreshWorkoutPages();
 }
 
@@ -188,53 +177,99 @@ export async function moveWorkout(workoutId: string, direction: "up" | "down") {
 // Exercícios dentro do treino
 // ---------------------------------------------------------------------------
 
+/** Nova ordem dos exercícios de um treino, vinda do arrastar e soltar. */
+export async function reorderWorkoutExercises(workoutId: string, orderedIds: string[]) {
+  const wid = idSchema.parse(workoutId);
+  const supabase = await createClient();
+  // O RLS só devolve linhas de treinos do próprio usuário
+  const { data, error } = await supabase.from("workout_exercises").select("id, position").eq("workout_id", wid);
+  if (error) throw new Error(`Erro ao reordenar: ${error.message}`);
+  await savePositions("workout_exercises", data ?? [], orderedIds);
+  refreshWorkoutPages();
+}
+
+const exerciseIdsSchema = z
+  .array(idSchema)
+  .min(1, "Selecione pelo menos um exercício.")
+  .max(30, "Selecione no máximo 30 exercícios por vez.");
+
+/** Coloca os exercícios no fim do treino. Os que já estão nele são ignorados. */
+async function insertExercises(workoutId: string, exerciseIds: string[]): Promise<string | null> {
+  const supabase = await createClient();
+  const { data: existing, error: existingError } = await supabase
+    .from("workout_exercises")
+    .select("exercise_id, position")
+    .eq("workout_id", workoutId);
+  if (existingError) return "Não foi possível adicionar os exercícios. Tente novamente.";
+
+  const alreadyIn = new Set((existing ?? []).map((row) => row.exercise_id));
+  const toAdd = [...new Set(exerciseIds)].filter((exerciseId) => !alreadyIn.has(exerciseId));
+  let nextPosition = Math.max(-1, ...(existing ?? []).map((row) => row.position)) + 1;
+
+  if (toAdd.length > 0) {
+    const { error } = await supabase.from("workout_exercises").insert(
+      toAdd.map((exerciseId) => ({
+        workout_id: workoutId,
+        exercise_id: exerciseId,
+        position: nextPosition++,
+        target_sets: 3,
+      })),
+    );
+    if (error) return "Não foi possível adicionar os exercícios. Tente novamente.";
+  }
+  return null;
+}
+
 export async function addExercisesToWorkout(
   workoutId: string,
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const id = idSchema.parse(workoutId);
-  const parsed = z
-    .array(idSchema)
-    .min(1, "Selecione pelo menos um exercício.")
-    .max(30, "Selecione no máximo 30 exercícios por vez.")
-    .safeParse(formData.getAll("exerciseIds"));
-
+  const parsed = exerciseIdsSchema.safeParse(formData.getAll("exerciseIds"));
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Seleção inválida." };
   }
 
-  const supabase = await createClient();
-  const { data: existing, error: existingError } = await supabase
-    .from("workout_exercises")
-    .select("exercise_id, position")
-    .eq("workout_id", id);
-
-  if (existingError) {
-    return { error: "Não foi possível adicionar os exercícios. Tente novamente." };
-  }
-
-  // Ignora exercícios que já estão no treino
-  const alreadyIn = new Set((existing ?? []).map((row) => row.exercise_id));
-  const toAdd = [...new Set(parsed.data)].filter((exerciseId) => !alreadyIn.has(exerciseId));
-  let nextPosition = Math.max(-1, ...(existing ?? []).map((row) => row.position)) + 1;
-
-  if (toAdd.length > 0) {
-    const { error } = await supabase.from("workout_exercises").insert(
-      toAdd.map((exerciseId) => ({
-        workout_id: id,
-        exercise_id: exerciseId,
-        position: nextPosition++,
-        target_sets: 3,
-      })),
-    );
-    if (error) {
-      return { error: "Não foi possível adicionar os exercícios. Tente novamente." };
-    }
-  }
+  const error = await insertExercises(id, parsed.data);
+  if (error) return { error };
 
   refreshWorkoutPages();
   redirect(`/treinos/${id}`);
+}
+
+/**
+ * Durante um treino em andamento: os exercícios entram no treino (ficam para
+ * as próximas vezes) e já aparecem na sessão, sem precisar sair dela.
+ */
+export async function addExercisesFromSession(
+  sessionId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const id = idSchema.parse(sessionId);
+  const parsed = exerciseIdsSchema.safeParse(formData.getAll("exerciseIds"));
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Seleção inválida." };
+  }
+
+  const user = await getSessionUser();
+  const supabase = await createClient();
+  const { data: session } = await supabase
+    .from("workout_sessions")
+    .select("workout_id, status")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!session?.workout_id || session.status !== "in_progress") {
+    return { error: "Este treino não está mais em andamento." };
+  }
+
+  const error = await insertExercises(session.workout_id, parsed.data);
+  if (error) return { error };
+
+  refreshWorkoutPages();
+  redirect(`/sessoes/${id}?aviso=exercicio`);
 }
 
 export async function updateWorkoutExerciseTargets(
@@ -268,26 +303,5 @@ export async function removeWorkoutExercise(workoutExerciseId: string) {
   const { error } = await supabase.from("workout_exercises").delete().eq("id", id);
   if (error) throw new Error(`Erro ao remover exercício: ${error.message}`);
 
-  refreshWorkoutPages();
-}
-
-export async function moveWorkoutExercise(
-  workoutId: string,
-  workoutExerciseId: string,
-  direction: "up" | "down",
-) {
-  const wid = idSchema.parse(workoutId);
-  const id = idSchema.parse(workoutExerciseId);
-  const dir = directionSchema.parse(direction);
-  const supabase = await createClient();
-
-  const { data, error } = await supabase
-    .from("workout_exercises")
-    .select("id, position")
-    .eq("workout_id", wid)
-    .order("position");
-  if (error) throw new Error(`Erro ao reordenar: ${error.message}`);
-
-  await swapPosition("workout_exercises", data ?? [], id, dir);
   refreshWorkoutPages();
 }
