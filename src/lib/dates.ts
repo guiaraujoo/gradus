@@ -115,3 +115,24 @@ export { WEEKDAY_LETTERS, WEEKDAY_NAMES };
 
 /** Dia de pesagem do perfil: 0 = domingo ... 6 = sábado, como no banco. */
 export const WEIGH_IN_DAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+
+const localInputFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Valor para <input type="datetime-local"> no fuso local: "2026-12-17T18:30". */
+export function toLocalInput(date: Date | string) {
+  const parts = Object.fromEntries(localInputFormat.formatToParts(new Date(date)).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
+/** Converte o valor de um datetime-local (horário de Brasília, UTC-3) em instante. */
+export function fromLocalInput(value: string) {
+  return new Date(`${value}:00-03:00`);
+}

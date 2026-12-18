@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, Check, Dumbbell, HeartPulse, Play, Plus } from "lucide-react";
+import { CardioIcon } from "@/components/cardio-icon";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -40,6 +41,8 @@ async function DashboardContent() {
       <WeekStrip week={data.week} sessionsThisWeek={data.stats.sessionsThisWeek} />
 
       <TodayWorkouts data={data} />
+
+      <CardioShortcut />
 
       <Stats data={data} />
 
@@ -170,6 +173,25 @@ function TodayWorkouts({ data }: { data: Dashboard }) {
   );
 }
 
+/** Atalho para registrar cardio (F12). */
+function CardioShortcut() {
+  return (
+    <Link
+      href="/cardio/novo"
+      className="flex items-center gap-3 rounded-2xl bg-ink-soft p-4 ring-1 ring-ink-line hover:bg-ink-line/40"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-violet/25">
+        <HeartPulse className="size-5 text-violet-soft" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-xl uppercase leading-tight">Registrar cardio</span>
+        <span className="block truncate text-sm text-stone">Esteira, bike, corrida, elíptico...</span>
+      </span>
+      <Plus className="size-5 shrink-0 text-violet-soft" aria-hidden />
+    </Link>
+  );
+}
+
 function WorkoutMeta({ workout }: { workout: WorkoutSummary }) {
   const parts = [
     workout.exerciseCount === 0
@@ -271,11 +293,10 @@ function RecentActivity({ activities, now }: { activities: Activity[]; now: Date
         </Link>
       </div>
       {activities.length === 0 ? (
-        <Card className="py-6 text-center text-stone">Seus treinos finalizados aparecem aqui.</Card>
+        <Card className="py-6 text-center text-stone">Seus treinos e cardios aparecem aqui.</Card>
       ) : (
         <ul className="flex flex-col gap-2">
           {activities.map((activity) => {
-            const Icon = activity.kind === "treino" ? Dumbbell : HeartPulse;
             const detail =
               activity.kind === "treino"
                 ? [
@@ -288,7 +309,11 @@ function RecentActivity({ activities, now }: { activities: Activity[]; now: Date
             const content = (
               <>
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ink-line">
-                  <Icon className={cn("size-5", activity.kind === "treino" ? "text-acid" : "text-violet-soft")} aria-hidden />
+                  {activity.kind === "treino" ? (
+                    <Dumbbell className="size-5 text-acid" aria-hidden />
+                  ) : (
+                    <CardioIcon modality={activity.modality} className="size-5 text-violet-soft" />
+                  )}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{activity.title}</span>
@@ -299,16 +324,12 @@ function RecentActivity({ activities, now }: { activities: Activity[]; now: Date
             );
             return (
               <li key={`${activity.kind}-${activity.id}`}>
-                {activity.kind === "treino" ? (
-                  <Link
-                    href={`/sessoes/${activity.id}`}
-                    className="flex items-center gap-3 rounded-2xl bg-ink-soft p-3 ring-1 ring-ink-line hover:bg-ink-line/40"
-                  >
-                    {content}
-                  </Link>
-                ) : (
-                  <div className="flex items-center gap-3 rounded-2xl bg-ink-soft p-3 ring-1 ring-ink-line">{content}</div>
-                )}
+                <Link
+                  href={activity.kind === "treino" ? `/sessoes/${activity.id}` : `/cardio/${activity.id}`}
+                  className="flex items-center gap-3 rounded-2xl bg-ink-soft p-3 ring-1 ring-ink-line hover:bg-ink-line/40"
+                >
+                  {content}
+                </Link>
               </li>
             );
           })}
