@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronDown, ChevronUp, Pencil, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil, Plus } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { ConfirmAction } from "@/components/confirm-action";
 import { SubmitButton } from "@/components/submit-button";
@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { getWorkout, type WorkoutExerciseItem } from "@/lib/data/workouts";
 import { cn } from "@/lib/utils";
 import { deleteWorkout, moveWorkoutExercise, removeWorkoutExercise } from "../actions";
+import { RemoveExerciseButton } from "./remove-exercise-button";
 import { ExerciseTargetsForm } from "./exercise-targets-form";
 
 export const metadata: Metadata = { title: "Treino" };
@@ -137,16 +138,7 @@ function ExerciseRow({
               <ChevronDown className="size-5" aria-hidden />
             </SubmitButton>
           </form>
-          <form action={removeWorkoutExercise.bind(null, item.id)}>
-            <SubmitButton
-              variant="ghost"
-              size="icon"
-              className="text-stone hover:text-danger"
-              aria-label={`Remover ${exercise.name} do treino`}
-            >
-              <X className="size-5" aria-hidden />
-            </SubmitButton>
-          </form>
+          <RemoveExerciseButton action={removeWorkoutExercise.bind(null, item.id)} exerciseName={exercise.name} />
         </div>
       </div>
 

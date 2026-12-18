@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
+import { fromLocalInput } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
 const idSchema = z.uuid("Identificador inválido.");
@@ -161,4 +162,93 @@ export async function discardSession(sessionId: string) {
 
   refreshAppPages();
   redirect("/inicio");
+}
+
+// ---------------------------------------------------------------------------
+// Correção de treinos finalizados (F10)
+// ---------------------------------------------------------------------------
+
+export type SessionFormState = {
+  error?: string;
+  fieldErrors?: Record<string, string[] | undefined>;
+  values?: Record<string, string>;
+};
+
+const sessionEditSchema = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data."),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Informe o horário."),
+    duration: z.coerce
+      .number("Informe a duração em minutos.")
+      .int("Use minutos inteiros.")
+      .min(1, "A duração precisa ser de pelo menos 1 minuto.")
+      .max(600, "Duração longa demais (máximo 10 h)."),
+    notes: z
+      .string()
+      .trim()
+      .max(300, "Use até 300 caracteres.")
+      .transform((value) => value || null),
+  })
+  .transform((data) => {
+    const startedAt = fromLocalInput(`${data.date}T${data.time}`);
+    return { ...data, startedAt, finishedAt: new Date(startedAt.getTime() + data.duration * 60_000) };
+  })
+  .refine((data) => !Number.isNaN(data.startedAt.getTime()), { message: "Data inválida.", path: ["date"], abort: true })
+  // Pequena folga para relógios um pouco adiantados
+  .refine((data) => data.finishedAt.getTime() <= Date.now() + 5 * 60_000, {
+    message: "O treino não pode terminar no futuro.",
+    path: ["date"],
+  });
+
+/** Corrige data, horário, duração e observação de um treino finalizado. */
+export async function updateSession(
+  sessionId: string,
+  _prev: SessionFormState,
+  formData: FormData,
+): Promise<SessionFormState> {
+  const id = idSchema.parse(sessionId);
+  const values = {
+    date: String(formData.get("date") ?? ""),
+    time: String(formData.get("time") ?? ""),
+    duration: String(formData.get("duration") ?? ""),
+    notes: String(formData.get("notes") ?? ""),
+  };
+  const parsed = sessionEditSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
+
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("workout_sessions")
+    .update({
+      started_at: parsed.data.startedAt.toISOString(),
+      finished_at: parsed.data.finishedAt.toISOString(),
+      notes: parsed.data.notes,
+    })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("status", "finished")
+    .select("id");
+  if (error) return { error: "Não foi possível salvar. Tente novamente.", values };
+  if (data.length === 0) return { error: "Treino não encontrado ou ainda em andamento.", values };
+
+  refreshAppPages();
+  redirect(`/sessoes/${id}?aviso=salvo`);
+}
+
+/** Exclui um treino finalizado e todas as séries dele. */
+export async function deleteSession(sessionId: string) {
+  const id = idSchema.parse(sessionId);
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("workout_sessions")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("status", "finished");
+  if (error) throw new Error(`Erro ao excluir treino: ${error.message}`);
+
+  refreshAppPages();
+  redirect("/historico?aviso=excluido");
 }
