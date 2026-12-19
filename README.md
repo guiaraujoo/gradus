@@ -54,7 +54,8 @@ Escolha **uma** das opções:
 6. `supabase/migrations/20261222000000_imagens_catalogo.sql` (fotos de exercícios e máquinas: colunas `image_path` e bucket `catalogo` no Storage)
 7. `supabase/migrations/20261223000000_meta_peso.sql` (meta de peso corporal)
 8. `supabase/migrations/20261224000000_meta_peso_prazo.sql` (prazo da meta de peso)
-9. `supabase/seed.sql` (catálogo inicial de exercícios)
+9. `supabase/migrations/20261225000000_novos_exercicios.sql` (novos exercícios de glúteos e panturrilha)
+10. `supabase/seed.sql` (catálogo inicial de exercícios)
 
 > Sempre que surgir um arquivo novo em `supabase/migrations/`, rode-o no SQL Editor, na ordem do nome (data).
 
