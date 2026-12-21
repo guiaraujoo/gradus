@@ -100,6 +100,10 @@ with data (name, muscle_group, category, machine) as (
     ('Rosca Scott',                      'Bíceps',            'livre',         'Barra livre'),
     ('Rosca concentrada',                'Bíceps',            'livre',         'Halteres'),
     ('Rosca na polia',                   'Bíceps',            'cabo',          'Polia / Crossover'),
+    ('Rosca inversa com barra',           'Bíceps',            'livre',         'Barra livre'),
+    ('Rosca martelo na polia com corda',  'Bíceps',            'cabo',          'Polia / Crossover'),
+    ('Rosca bayesian',                    'Bíceps',            'cabo',          'Polia / Crossover'),
+    ('Rosca no banco inclinado',          'Bíceps',            'livre',         'Halteres'),
     -- Tríceps
     ('Tríceps na polia (barra)',         'Tríceps',           'cabo',          'Polia / Crossover'),
     ('Tríceps corda',                    'Tríceps',           'cabo',          'Polia / Crossover'),

@@ -58,7 +58,8 @@ Escolha **uma** das opções:
 10. `supabase/migrations/20261226000000_exercicios_quadriceps.sql` (novos exercícios de quadríceps)
 11. `supabase/migrations/20261227000000_exercicios_posterior.sql` (novos exercícios de posterior de coxa)
 12. `supabase/migrations/20261228000000_exercicios_peito_costas_ombros.sql` (novos exercícios de peito, costas e ombros)
-13. `supabase/seed.sql` (catálogo inicial de exercícios)
+13. `supabase/migrations/20261229000000_exercicios_biceps.sql` (novos exercícios de bíceps)
+14. `supabase/seed.sql` (catálogo inicial de exercícios)
 
 > Sempre que surgir um arquivo novo em `supabase/migrations/`, rode-o no SQL Editor, na ordem do nome (data).
 
