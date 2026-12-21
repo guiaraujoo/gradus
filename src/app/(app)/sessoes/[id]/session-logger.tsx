@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { PreviousPerformance, SessionExercise } from "@/lib/data/sessions";
+import { ExercisePhoto } from "./exercise-photo";
 import { cn, formatKg, randomId } from "@/lib/utils";
 import {
   deleteSessionSet,
@@ -438,15 +439,30 @@ function ExerciseCard({
   return (
     <Card className={cn("flex flex-col gap-4 p-4", complete && "ring-acid/70")} aria-labelledby={titleId}>
       <div className="flex items-start gap-3">
-        <span
-          className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-full font-display text-lg leading-none",
-            complete ? "bg-acid text-ink" : "bg-ink text-acid",
-          )}
-          aria-hidden
-        >
-          {complete ? <Check className="size-5" /> : String(index + 1).padStart(2, "0")}
-        </span>
+        {exercise.imagePath ? (
+          <div className="relative shrink-0">
+            <ExercisePhoto path={exercise.imagePath} name={exercise.name} className="size-20 rounded-2xl" />
+            <span
+              className={cn(
+                "absolute -top-1.5 -left-1.5 flex size-7 items-center justify-center rounded-full font-display text-sm leading-none ring-2 ring-ink-soft",
+                complete ? "bg-acid text-ink" : "bg-ink text-acid",
+              )}
+              aria-hidden
+            >
+              {complete ? <Check className="size-4" /> : String(index + 1).padStart(2, "0")}
+            </span>
+          </div>
+        ) : (
+          <span
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-full font-display text-lg leading-none",
+              complete ? "bg-acid text-ink" : "bg-ink text-acid",
+            )}
+            aria-hidden
+          >
+            {complete ? <Check className="size-5" /> : String(index + 1).padStart(2, "0")}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <h3 id={titleId} className="font-semibold leading-tight">
             {exercise.name}

@@ -26,6 +26,8 @@ export type SessionExercise = {
   exerciseId: string;
   name: string;
   muscleGroup: string | null;
+  /** Foto do exercício ou, na falta dela, da máquina (null = sem foto). */
+  imagePath: string | null;
   /** false quando o exercício não está (mais) no treino desta sessão. */
   inWorkout: boolean;
   targetSets: number | null;
@@ -46,7 +48,12 @@ export type SessionDetail = {
   exercises: SessionExercise[];
 };
 
-type ExerciseInfo = { name: string; muscle_group: { name: string } | null } | null;
+type ExerciseInfo = {
+  name: string;
+  image_path: string | null;
+  machine: { image_path: string | null } | null;
+  muscle_group: { name: string } | null;
+} | null;
 
 export async function getSession(id: string): Promise<SessionDetail | null> {
   const user = await getSessionUser();
@@ -57,9 +64,9 @@ export async function getSession(id: string): Promise<SessionDetail | null> {
     .select(
       `id, workout_id, workout_name, status, started_at, finished_at, notes,
        workout:workouts(workout_exercises(exercise_id, position, target_sets, target_reps,
-         exercise:exercises(name, muscle_group:muscle_groups(name)))),
+         exercise:exercises(name, image_path, machine:machines(image_path), muscle_group:muscle_groups(name)))),
        session_sets(id, exercise_id, set_number, reps, weight_kg, notes,
-         exercise:exercises(name, muscle_group:muscle_groups(name)))`,
+         exercise:exercises(name, image_path, machine:machines(image_path), muscle_group:muscle_groups(name)))`,
     )
     .eq("id", id)
     .eq("user_id", user.id)
@@ -130,6 +137,7 @@ function describe(exerciseId: string, exercise: ExerciseInfo) {
     exerciseId,
     name: exercise?.name ?? "Exercício",
     muscleGroup: exercise?.muscle_group?.name ?? null,
+    imagePath: exercise?.image_path ?? exercise?.machine?.image_path ?? null,
     sets: [] as LoggedSet[],
     previous: null,
   };
