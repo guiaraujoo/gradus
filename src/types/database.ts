@@ -16,6 +16,7 @@ export type Database = {
           weigh_in_weekday: number | null;
           weight_goal_kg: number | null;
           weight_goal_date: string | null;
+          weekly_goal_days: number | null;
           created_at: string;
           updated_at: string;
         };
@@ -27,6 +28,7 @@ export type Database = {
           weigh_in_weekday?: number | null;
           weight_goal_kg?: number | null;
           weight_goal_date?: string | null;
+          weekly_goal_days?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -38,6 +40,7 @@ export type Database = {
           weigh_in_weekday?: number | null;
           weight_goal_kg?: number | null;
           weight_goal_date?: string | null;
+          weekly_goal_days?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -288,6 +291,7 @@ export type Database = {
           reps: number;
           weight_kg: number;
           notes: string | null;
+          reps_in_reserve: number | null;
           created_at: string;
         };
         Insert: {
@@ -299,6 +303,7 @@ export type Database = {
           reps: number;
           weight_kg?: number;
           notes?: string | null;
+          reps_in_reserve?: number | null;
           created_at?: string;
         };
         Update: {
@@ -310,6 +315,7 @@ export type Database = {
           reps?: number;
           weight_kg?: number;
           notes?: string | null;
+          reps_in_reserve?: number | null;
           created_at?: string;
         };
         Relationships: [
