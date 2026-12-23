@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronDown, ChevronRight, Scale } from "lucide-react";
+import { ChevronDown, ChevronRight, Scale, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { relativeDay } from "@/lib/dates";
+import { getMuscleVolume, getStrengthGains, spanLabel, type MuscleVolume, type StrengthGain } from "@/lib/data/insights";
 import { getProgressOverview, type ExerciseProgress, type ProgressGroup, type Trend } from "@/lib/data/progress";
 import { formatDelta, formatKg, plural } from "@/lib/utils";
 import { TrendBadge } from "./trend-badge";
@@ -84,6 +85,10 @@ async function Overview() {
         </section>
       ) : null}
 
+      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-ink-soft" aria-hidden />}>
+        <Insights />
+      </Suspense>
+
       <section aria-labelledby="exercicios-titulo" className="flex flex-col gap-3">
         <h2 id="exercicios-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
           Progressão de carga
@@ -155,5 +160,133 @@ function ExerciseItem({ exercise, now }: { exercise: ExerciseProgress; now: Date
       </span>
       <ChevronRight className="size-5 shrink-0 text-stone" aria-hidden />
     </Link>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Força estimada e séries por grupo muscular
+// ---------------------------------------------------------------------------
+
+async function Insights() {
+  const [strength, volume] = await Promise.all([getStrengthGains(), getMuscleVolume()]);
+  return (
+    <>
+      {strength.length > 0 ? <StrengthSection gains={strength} /> : null}
+      {volume.length > 0 ? <MuscleVolumeSection groups={volume} /> : null}
+    </>
+  );
+}
+
+function StrengthSection({ gains }: { gains: StrengthGain[] }) {
+  const top = gains.slice(0, 5);
+  const best = gains[0];
+  return (
+    <section aria-labelledby="forca-titulo" className="flex flex-col gap-3">
+      <h2 id="forca-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+        Força estimada · 90 dias
+      </h2>
+      <Card className="flex flex-col gap-4 p-4">
+        {best.percent > 0 ? (
+          <p className="flex items-start gap-3">
+            <TrendingUp className="mt-0.5 size-6 shrink-0 text-acid" aria-hidden />
+            <span>
+              <strong className="font-semibold">{best.name}</strong>: sua força estimada subiu{" "}
+              <strong className="font-semibold text-acid">{formatGain(best.percent)}</strong>{" "}
+              {spanLabel(best.firstAt, best.latestAt)}.
+            </span>
+          </p>
+        ) : (
+          <p className="text-sm text-stone">Nenhum exercício ganhou força estimada no período ainda.</p>
+        )}
+        <ul className="flex flex-col divide-y divide-ink-line">
+          {top.map((gain) => (
+            <li key={gain.exerciseId}>
+              <Link
+                href={`/evolucao/${gain.exerciseId}?grafico=1rm`}
+                className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0 hover:opacity-80"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{gain.name}</span>
+                  <span className="block text-sm text-stone">
+                    1RM {formatKg(gain.firstKg)} → {formatKg(gain.latestKg)} · {spanLabel(gain.firstAt, gain.latestAt)}
+                  </span>
+                </span>
+                <TrendBadge trend={gain.percent > 0 ? "up" : gain.percent < 0 ? "down" : "same"}>
+                  {gain.percent === 0 ? "igual" : formatGain(gain.percent)}
+                </TrendBadge>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-stone">
+          1RM estimado: a carga que você levantaria uma vez, calculada pelas suas séries de 1 a 12 repetições.
+        </p>
+      </Card>
+    </section>
+  );
+}
+
+function formatGain(percent: number) {
+  const value = Math.abs(percent).toLocaleString("pt-BR", { maximumFractionDigits: percent % 1 === 0 ? 0 : 1 });
+  return `${percent > 0 ? "+" : percent < 0 ? "−" : ""}${value}%`;
+}
+
+/** Barras horizontais: séries dos últimos 7 dias, com a média como traço. */
+function MuscleVolumeSection({ groups }: { groups: MuscleVolume[] }) {
+  const shown = groups.slice(0, 10);
+  const max = Math.max(1, ...shown.map((group) => Math.max(group.sets, group.weeklyAverage)));
+  const behind = shown.filter((group) => group.weeklyAverage >= 3 && group.sets < group.weeklyAverage * 0.6);
+  const hasAverage = shown.some((group) => group.weeklyAverage > 0);
+
+  return (
+    <section aria-labelledby="grupos-titulo" className="flex flex-col gap-3">
+      <h2 id="grupos-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+        Séries por grupo muscular · 7 dias
+      </h2>
+      <Card className="flex flex-col gap-4 p-4">
+        <ul className="flex flex-col gap-3">
+          {shown.map((group) => {
+            const below = behind.includes(group);
+            return (
+              <li key={group.name} className="flex flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="font-semibold">{group.name}</span>
+                  <span className="text-stone">
+                    <strong className="font-semibold text-paper">{plural(group.sets, "série", "séries")}</strong>
+                    {group.weeklyAverage > 0 ? ` · média ${group.weeklyAverage.toLocaleString("pt-BR")}` : ""}
+                  </span>
+                </div>
+                <div className="relative h-2.5 rounded-full bg-ink" aria-hidden>
+                  {group.sets > 0 ? (
+                    <div
+                      className={`absolute inset-y-0 left-0 rounded-full ${below ? "bg-violet-soft" : "bg-acid"}`}
+                      style={{ width: `${(group.sets / max) * 100}%` }}
+                    />
+                  ) : null}
+                  {group.weeklyAverage > 0 ? (
+                    <div
+                      className="absolute -inset-y-1 w-0.5 rounded-full bg-paper"
+                      style={{ left: `calc(${(group.weeklyAverage / max) * 100}% - 1px)` }}
+                    />
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {hasAverage ? (
+          <p className="flex items-center gap-2 text-xs text-stone">
+            <span className="inline-block h-3 w-0.5 rounded-full bg-paper" aria-hidden />
+            Média por semana nas 4 semanas anteriores
+          </p>
+        ) : null}
+        {behind.length > 0 ? (
+          <p className="rounded-xl bg-violet-soft/15 px-3 py-2.5 text-sm">
+            <strong className="font-semibold text-violet-soft">{behind.map((group) => group.name).join(", ")}</strong>{" "}
+            {behind.length === 1 ? "está" : "estão"} abaixo do seu ritmo das últimas semanas.
+          </p>
+        ) : null}
+      </Card>
+    </section>
   );
 }
