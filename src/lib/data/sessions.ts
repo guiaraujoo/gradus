@@ -183,3 +183,86 @@ async function getPreviousPerformances(supabase: Client, userId: string, before:
   });
   return previous;
 }
+
+// ---------------------------------------------------------------------------
+// Conquistas da sessão (tela de conclusão)
+// ---------------------------------------------------------------------------
+
+export type SessionRecord = { exerciseId: string; name: string; weightKg: number; previousBestKg: number };
+
+export type SessionAchievements = {
+  /** Recordes de carga batidos nesta sessão (maior carga já registrada no exercício). */
+  records: SessionRecord[];
+  /** Exercícios feitos pela primeira vez nesta sessão. */
+  firstTimes: number;
+  /** A última vez que este mesmo treino foi feito, para comparar. */
+  previousWorkout: { startedAt: string; volumeKg: number; setCount: number; durationSeconds: number | null } | null;
+};
+
+/**
+ * Recordes e comparação com a vez anterior do mesmo treino. Usa a visão
+ * exercise_session_stats (uma linha por exercício e sessão finalizada).
+ */
+export async function getSessionAchievements(session: SessionDetail): Promise<SessionAchievements> {
+  const user = await getSessionUser();
+  const supabase = await createClient();
+  const exerciseIds = session.exercises.filter((exercise) => exercise.sets.length > 0).map((e) => e.exerciseId);
+
+  const [stats, previous] = await Promise.all([
+    exerciseIds.length === 0
+      ? Promise.resolve({ data: [] as { exercise_id: string; top_weight_kg: number }[], error: null })
+      : supabase
+          .from("exercise_session_stats")
+          .select("exercise_id, top_weight_kg")
+          .eq("user_id", user.id)
+          .in("exercise_id", exerciseIds)
+          .lt("started_at", session.startedAt),
+    session.workoutId
+      ? supabase
+          .from("workout_sessions")
+          .select("started_at, finished_at, session_sets(reps, weight_kg)")
+          .eq("user_id", user.id)
+          .eq("workout_id", session.workoutId)
+          .eq("status", "finished")
+          .lt("started_at", session.startedAt)
+          .order("started_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (stats.error) throw new Error(`Erro ao carregar conquistas: ${stats.error.message}`);
+  if (previous.error) throw new Error(`Erro ao carregar conquistas: ${previous.error.message}`);
+
+  const bestBefore = new Map<string, number>();
+  for (const row of stats.data) {
+    bestBefore.set(row.exercise_id, Math.max(bestBefore.get(row.exercise_id) ?? 0, Number(row.top_weight_kg)));
+  }
+
+  const records: SessionRecord[] = [];
+  let firstTimes = 0;
+  for (const exercise of session.exercises) {
+    if (exercise.sets.length === 0) continue;
+    const top = Math.max(...exercise.sets.map((set) => set.weightKg));
+    const before = bestBefore.get(exercise.exerciseId);
+    if (before === undefined) firstTimes += 1;
+    else if (top > before && top > 0) {
+      records.push({ exerciseId: exercise.exerciseId, name: exercise.name, weightKg: top, previousBestKg: before });
+    }
+  }
+
+  const last = previous.data;
+  return {
+    records,
+    firstTimes,
+    previousWorkout: last
+      ? {
+          startedAt: last.started_at,
+          volumeKg: last.session_sets.reduce((total, set) => total + set.reps * Number(set.weight_kg), 0),
+          setCount: last.session_sets.length,
+          durationSeconds: last.finished_at
+            ? Math.round((Date.parse(last.finished_at) - Date.parse(last.started_at)) / 1000)
+            : null,
+        }
+      : null,
+  };
+}

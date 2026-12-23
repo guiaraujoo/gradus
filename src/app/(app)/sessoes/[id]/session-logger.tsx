@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, CloudOff, Copy, History, Loader2, MoreHorizontal, Plus, RotateCw, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { ArrowDown, Check, ChevronDown, CloudOff, Copy, History, Loader2, Minus, MoreHorizontal, Plus, RotateCw, Sparkles } from "lucide-react";
 import { ConfirmAction } from "@/components/confirm-action";
-import { SubmitButton } from "@/components/submit-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { PreviousPerformance, SessionExercise } from "@/lib/data/sessions";
 import { ExercisePhoto } from "./exercise-photo";
+import { OfflinePill, SessionDock, useRestTimer } from "./session-dock";
 import { cn, formatKg, randomId } from "@/lib/utils";
 import {
   deleteSessionSet,
@@ -41,6 +41,7 @@ const storageKey = (sessionId: string) => `gradus:sessao:${sessionId}`;
 type Props = {
   sessionId: string;
   inProgress: boolean;
+  startedAt: string;
   exercises: SessionExercise[];
   /** Link para adicionar exercícios sem sair do treino (só com treino em andamento). */
   addExerciseHref?: string;
@@ -54,7 +55,7 @@ type Props = {
  * academia cair, nada se perde: ela é reenviada quando a conexão voltar,
  * inclusive depois de recarregar a página.
  */
-export function SessionLogger({ sessionId, inProgress, exercises: initialExercises, addExerciseHref }: Props) {
+export function SessionLogger({ sessionId, inProgress, startedAt, exercises: initialExercises, addExerciseHref }: Props) {
   const [exercises, setExercises] = useState<LocalExercise[]>(initialExercises);
   const [status, setStatus] = useState<SyncStatus>("saved");
   const [pendingCount, setPendingCount] = useState(0);
@@ -62,6 +63,11 @@ export function SessionLogger({ sessionId, inProgress, exercises: initialExercis
   const [restoreKey, setRestoreKey] = useState(0);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [finishError, setFinishError] = useState<string | null>(null);
+  /** Exercício em que você está agora: os outros já concluídos ficam recolhidos. */
+  const [activeId, setActiveId] = useState<string | null>(null);
+  /** Concluídos que você abriu de novo para conferir ou corrigir. */
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const rest = useRestTimer(sessionId);
 
   const pending = useRef<Record<string, PendingOp>>({});
   const version = useRef(0);
@@ -249,9 +255,44 @@ export function SessionLogger({ sessionId, inProgress, exercises: initialExercis
     updateSets(exercise.exerciseId, (sets) => [...sets, set]);
     if (set.reps !== null) enqueue(set.id, { kind: "save", set });
     if (!copyFrom) setFocusId(set.id);
+    setActiveId(exercise.exerciseId);
+    // Nova série registrada: começa o descanso
+    if (inProgress && set.reps !== null) rest.start();
+  }
+
+  function goToNext(current: LocalExercise) {
+    const index = exercises.findIndex((item) => item.exerciseId === current.exerciseId);
+    const next = [...exercises.slice(index + 1), ...exercises.slice(0, index)].find((item) => !isDone(item));
+    setExpanded((value) => {
+      const copy = new Set(value);
+      copy.delete(current.exerciseId);
+      return copy;
+    });
+    setActiveId(next?.exerciseId ?? null);
+    if (next) {
+      // Espera o cartão atual recolher antes de rolar até o próximo
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() =>
+          document.getElementById(`cartao-${next.exerciseId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        ),
+      );
+    }
+  }
+
+  function toggleExpanded(exerciseId: string) {
+    setExpanded((value) => {
+      const copy = new Set(value);
+      if (copy.has(exerciseId)) copy.delete(exerciseId);
+      else copy.add(exerciseId);
+      return copy;
+    });
   }
 
   function changeSet(set: LocalSet) {
+    setActiveId(set.exerciseId);
+    // Rascunho (primeira série sem histórico) salvo agora: começa o descanso
+    const before = exercises.find((item) => item.exerciseId === set.exerciseId)?.sets.find((item) => item.id === set.id);
+    if (inProgress && before?.reps === null && set.reps !== null) rest.start();
     updateSets(set.exerciseId, (sets) => sets.map((item) => (item.id === set.id ? set : item)));
     if (set.reps !== null) enqueue(set.id, { kind: "save", set });
   }
@@ -269,6 +310,7 @@ export function SessionLogger({ sessionId, inProgress, exercises: initialExercis
 
   async function finish() {
     setFinishError(null);
+    rest.skip();
     const synced = await flush();
     if (!synced || Object.keys(pending.current).length > 0) {
       setFinishError("Ainda há séries sem salvar. Verifique a conexão e tente de novo.");
@@ -283,11 +325,27 @@ export function SessionLogger({ sessionId, inProgress, exercises: initialExercis
     await discardSession(sessionId);
   }
 
+  // Fim do descanso (ou "Pular") com o exercício já concluído: vai para o próximo
+  const wasResting = useRef(false);
+  const resting = rest.remaining !== null;
+  useEffect(() => {
+    if (wasResting.current && !resting) {
+      const current = exercises.find((item) => item.exerciseId === activeId);
+      // Reage ao relógio do descanso, um sistema externo
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (current && isDone(current)) goToNext(current);
+    }
+    wasResting.current = resting;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resting]);
+
   const loggedSets = exercises.flatMap((exercise) => exercise.sets).filter((set) => set.reps !== null);
+  const doneCount = exercises.filter(isDone).length;
+  const pendingText = `${pendingCount} ${pendingCount === 1 ? "alteração pendente" : "alterações pendentes"}`;
 
   return (
     <>
-      <SyncBadge status={status} pendingCount={pendingCount} onRetry={() => void flush()} />
+      <SyncBadge status={status} pendingText={pendingText} floating={!inProgress} onRetry={() => void flush()} />
 
       {!inProgress ? (
         <p className="text-sm text-stone">
@@ -302,8 +360,14 @@ export function SessionLogger({ sessionId, inProgress, exercises: initialExercis
       ) : (
         <ol className="flex flex-col gap-4">
           {exercises.map((exercise, index) => (
-            <li key={exercise.exerciseId}>
+            <li key={exercise.exerciseId} id={`cartao-${exercise.exerciseId}`} className="scroll-mt-6">
               <ExerciseCard
+                collapsed={
+                  inProgress && isDone(exercise) && exercise.exerciseId !== activeId && !expanded.has(exercise.exerciseId)
+                }
+                showNext={inProgress && isDone(exercise) && exercise.exerciseId === activeId && doneCount < exercises.length}
+                onToggle={() => toggleExpanded(exercise.exerciseId)}
+                onNext={() => goToNext(exercise)}
                 index={index}
                 inProgress={inProgress}
                 markOutside={exercises.some((item) => item.inWorkout)}
@@ -338,21 +402,22 @@ export function SessionLogger({ sessionId, inProgress, exercises: initialExercis
               ? "Nenhuma série registrada ainda."
               : `${loggedSets.length} ${loggedSets.length === 1 ? "série registrada" : "séries registradas"} · ${formatKg(volumeOf(loggedSets))} de volume`}
           </p>
-          <form action={finish}>
-            <SubmitButton className="w-full" pendingLabel="Finalizando…">
-              Finalizar treino
-            </SubmitButton>
-          </form>
-          {finishError ? (
-            <p role="alert" className="text-center text-sm text-danger">
-              {finishError}
-            </p>
-          ) : null}
           <ConfirmAction
             action={discard}
             label="Descartar sessão"
             confirmLabel="Sim, descartar"
             confirmMessage="Descartar esta sessão? As séries registradas nela serão apagadas e ela não vai aparecer no histórico."
+          />
+          {/* Espaço para a barra fixa não cobrir o fim da página */}
+          <div aria-hidden className={rest.remaining !== null || rest.justEnded ? "h-36" : "h-20"} />
+          <SessionDock
+            startedAt={startedAt}
+            doneExercises={doneCount}
+            totalExercises={exercises.length}
+            rest={rest}
+            finishError={finishError}
+            onFinish={finish}
+            offline={status === "offline" ? <OfflinePill text={pendingText} onRetry={() => void flush()} /> : null}
           />
         </div>
       ) : null}
@@ -362,8 +427,18 @@ export function SessionLogger({ sessionId, inProgress, exercises: initialExercis
 
 // ---------------------------------------------------------------------------
 
-function SyncBadge({ status, pendingCount, onRetry }: { status: SyncStatus; pendingCount: number; onRetry: () => void }) {
-  const pendingText = `${pendingCount} ${pendingCount === 1 ? "alteração pendente" : "alterações pendentes"}`;
+function SyncBadge({
+  status,
+  pendingText,
+  floating,
+  onRetry,
+}: {
+  status: SyncStatus;
+  pendingText: string;
+  /** Aviso fixo na tela; no treino em andamento ele fica na barra do treino. */
+  floating: boolean;
+  onRetry: () => void;
+}) {
   return (
     <>
       <p className="-mt-3 flex items-center gap-2 text-xs font-semibold" aria-live="polite">
@@ -386,7 +461,7 @@ function SyncBadge({ status, pendingCount, onRetry }: { status: SyncStatus; pend
       </p>
 
       {/* Sem conexão: aviso fixo acima do menu, visível em qualquer ponto da tela */}
-      {status === "offline" ? (
+      {status === "offline" && floating ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 flex justify-center px-4">
           <button
             type="button"
@@ -405,6 +480,12 @@ function SyncBadge({ status, pendingCount, onRetry }: { status: SyncStatus; pend
 }
 
 type ExerciseCardProps = {
+  /** Concluído e fora de foco: vira uma linha só. */
+  collapsed: boolean;
+  /** Mostra o botão para ir ao próximo exercício. */
+  showNext: boolean;
+  onToggle: () => void;
+  onNext: () => void;
   index: number;
   inProgress: boolean;
   /** Marca exercícios que não estão no treino (só faz sentido se algum está). */
@@ -420,6 +501,10 @@ type ExerciseCardProps = {
 };
 
 function ExerciseCard({
+  collapsed,
+  showNext,
+  onToggle,
+  onNext,
   index,
   inProgress,
   markOutside,
@@ -435,6 +520,29 @@ function ExerciseCard({
   const done = exercise.sets.filter((set) => set.reps !== null);
   const complete = exercise.targetSets !== null && done.length >= exercise.targetSets;
   const titleId = `exercicio-${exercise.exerciseId}`;
+
+  if (collapsed) {
+    return (
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={false}
+        className="flex w-full items-center gap-3 rounded-2xl bg-ink-soft/60 px-4 py-3 text-left ring-1 ring-ink-line hover:bg-ink-soft"
+      >
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-acid text-ink" aria-hidden>
+          <Check className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{exercise.name}</span>
+          <span className="block text-xs text-stone">
+            {done.length} {done.length === 1 ? "série" : "séries"} · {formatKg(volumeOf(done))}
+            <span className="sr-only"> · concluído. Toque para abrir.</span>
+          </span>
+        </span>
+        <ChevronDown className="size-5 shrink-0 text-stone" aria-hidden />
+      </button>
+    );
+  }
 
   return (
     <Card className={cn("flex flex-col gap-4 p-4", complete && "ring-acid/70")} aria-labelledby={titleId}>
@@ -492,8 +600,8 @@ function ExerciseCard({
 
       {exercise.sets.length > 0 ? (
         <div className="flex flex-col gap-2" role="group" aria-label={`Séries de ${exercise.name}`}>
-          <div className="grid grid-cols-[2rem_1fr_1fr_2.75rem_2.75rem] gap-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-stone">
-            <span className="text-center">Série</span>
+          <div className="grid grid-cols-[1.25rem_1fr_1fr_2.25rem] gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-stone">
+            <span className="text-center">Nº</span>
             <span className="text-center">Kg</span>
             <span className="text-center">Reps</span>
           </div>
@@ -520,6 +628,13 @@ function ExerciseCard({
         </Button>
         {done.length > 0 ? <span className="text-xs text-stone">{formatKg(volumeOf(done))}</span> : null}
       </div>
+
+      {showNext ? (
+        <Button type="button" className="w-full" onClick={onNext}>
+          Próximo exercício
+          <ArrowDown className="size-4" aria-hidden />
+        </Button>
+      ) : null}
     </Card>
   );
 }
@@ -611,9 +726,9 @@ function SetRow({ set, position, exerciseName, error, autoFocus, onChange, onDup
   const detailsId = `detalhes-${set.id}`;
   const shownError = localError ?? error;
 
-  function commit() {
-    const parsedWeight = parseWeight(weight);
-    const parsedReps = parseReps(reps);
+  function commit(next: { weight?: string; reps?: string } = {}) {
+    const parsedWeight = parseWeight(next.weight ?? weight);
+    const parsedReps = parseReps(next.reps ?? reps);
     if (parsedWeight === undefined) return setLocalError("Carga inválida. Use números, como 42,5.");
     if (parsedReps === undefined) return setLocalError("Repetições inválidas. Use um número inteiro.");
     setLocalError(parsedReps === null ? "Informe as repetições para salvar a série." : null);
@@ -628,46 +743,46 @@ function SetRow({ set, position, exerciseName, error, autoFocus, onChange, onDup
       className="flex flex-col gap-2"
       data-testid="set-row"
     >
-      <div className="grid grid-cols-[2rem_1fr_1fr_2.75rem_2.75rem] items-center gap-2">
+      <div className="grid grid-cols-[1.25rem_1fr_1fr_2.25rem] items-center gap-1.5">
         <span className="text-center font-display text-xl leading-none text-stone">{position}</span>
-        <Input
-          aria-label={`Carga em kg, ${label}`}
+        <Stepper
+          label={`Carga em kg, ${label}`}
+          unit="kg"
+          step={2.5}
           inputMode="decimal"
           enterKeyHint="next"
           placeholder="0"
           value={weight}
           autoFocus={autoFocus}
-          onChange={(event) => setWeight(event.target.value)}
-          onBlur={commit}
-          aria-invalid={shownError ? true : undefined}
-          className="h-11 px-2 text-center text-lg font-semibold"
+          invalid={Boolean(shownError)}
+          onChange={setWeight}
+          onStep={(value) => {
+            setWeight(value);
+            commit({ weight: value });
+          }}
+          onCommit={() => commit()}
         />
-        <Input
-          aria-label={`Repetições, ${label}`}
+        <Stepper
+          label={`Repetições, ${label}`}
+          unit="reps"
+          step={1}
           inputMode="numeric"
           enterKeyHint="done"
           placeholder="–"
           value={reps}
-          onChange={(event) => setReps(event.target.value)}
-          onBlur={commit}
-          aria-invalid={shownError ? true : undefined}
-          className="h-11 px-2 text-center text-lg font-semibold"
+          invalid={Boolean(shownError)}
+          onChange={setReps}
+          onStep={(value) => {
+            setReps(value);
+            commit({ reps: value });
+          }}
+          onCommit={() => commit()}
         />
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          onClick={onDuplicate}
-          disabled={set.reps === null}
-          aria-label={`Duplicar ${label}`}
-          title="Duplicar série"
-        >
-          <Copy className="size-4" aria-hidden />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
+          className="size-9"
           onClick={() => {
             setOpen((value) => !value);
             setConfirming(false);
@@ -675,22 +790,35 @@ function SetRow({ set, position, exerciseName, error, autoFocus, onChange, onDup
           aria-expanded={open}
           aria-controls={detailsId}
           aria-label={`Mais opções da ${label}`}
-          title="Observação e excluir"
+          title="Duplicar, observação e excluir"
         >
           <MoreHorizontal className="size-4" aria-hidden />
         </Button>
       </div>
 
-      {set.notes && !open ? <p className="pl-10 text-xs text-stone">“{set.notes}”</p> : null}
+      {set.notes && !open ? <p className="pl-7 text-xs text-stone">“{set.notes}”</p> : null}
 
       {shownError ? (
-        <p role="alert" className="pl-10 text-xs text-danger">
+        <p role="alert" className="pl-7 text-xs text-danger">
           {shownError}
         </p>
       ) : null}
 
       {open ? (
         <div id={detailsId} className="flex flex-col gap-2 rounded-xl bg-ink p-3">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={set.reps === null}
+            onClick={() => {
+              onDuplicate();
+              setOpen(false);
+            }}
+          >
+            <Copy className="size-4" aria-hidden />
+            Duplicar série
+          </Button>
           <label className="flex flex-col gap-1 text-xs uppercase tracking-wider text-stone">
             Observação
             <Input
@@ -698,7 +826,7 @@ function SetRow({ set, position, exerciseName, error, autoFocus, onChange, onDup
               maxLength={200}
               placeholder="Ex.: pegada fechada, última com ajuda"
               onChange={(event) => setNotes(event.target.value)}
-              onBlur={commit}
+              onBlur={() => commit()}
               className="h-11 text-sm normal-case tracking-normal"
             />
           </label>
@@ -728,6 +856,75 @@ function SetRow({ set, position, exerciseName, error, autoFocus, onChange, onDup
   );
 }
 
+/**
+ * Campo com botões − e + dos lados: ajustar a carga ou as repetições vira um
+ * toque, sem abrir o teclado. Digitar continua possível no meio.
+ */
+function Stepper({
+  label,
+  unit,
+  step,
+  value,
+  invalid,
+  onChange,
+  onStep,
+  onCommit,
+  ...input
+}: {
+  label: string;
+  unit: string;
+  step: number;
+  value: string;
+  invalid: boolean;
+  onChange: (value: string) => void;
+  onStep: (value: string) => void;
+  onCommit: () => void;
+} & Pick<ComponentProps<"input">, "inputMode" | "enterKeyHint" | "placeholder" | "autoFocus">) {
+  function bump(direction: 1 | -1) {
+    const current = Number(value.trim().replace(",", ".")) || 0;
+    const next = Math.max(0, Math.round((current + direction * step) * 100) / 100);
+    onStep(String(next).replace(".", ","));
+  }
+  const buttonClass =
+    "flex h-11 w-8 shrink-0 items-center justify-center text-stone transition-colors hover:text-paper active:bg-ink-line active:text-acid disabled:opacity-40";
+
+  return (
+    <div
+      className={cn(
+        "flex h-11 items-center overflow-hidden rounded-xl bg-ink ring-1 ring-ink-line focus-within:ring-2 focus-within:ring-acid",
+        invalid && "ring-danger",
+      )}
+    >
+      <button
+        type="button"
+        className={buttonClass}
+        onClick={() => bump(-1)}
+        disabled={(Number(value.replace(",", ".")) || 0) <= 0}
+        aria-label={`Diminuir ${step.toString().replace(".", ",")} ${unit}`}
+      >
+        <Minus className="size-4" aria-hidden />
+      </button>
+      <input
+        {...input}
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onCommit}
+        className="h-full w-full min-w-0 bg-transparent text-center text-lg font-semibold text-paper placeholder:text-stone focus:outline-none"
+      />
+      <button
+        type="button"
+        className={buttonClass}
+        onClick={() => bump(1)}
+        aria-label={`Aumentar ${step.toString().replace(".", ",")} ${unit}`}
+      >
+        <Plus className="size-4" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 
 /** "8-12" → 8. Usado para sugerir as repetições da primeira série. */
@@ -753,6 +950,12 @@ function parseReps(text: string): number | null | undefined {
 
 function formatWeightInput(value: number | null) {
   return value === null ? "" : String(value).replace(".", ",");
+}
+
+/** Concluído: bateu as séries da meta ou, sem meta, tem ao menos uma série. */
+function isDone(exercise: LocalExercise) {
+  const done = exercise.sets.filter((set) => set.reps !== null).length;
+  return exercise.targetSets !== null ? done >= exercise.targetSets : done > 0;
 }
 
 function volumeOf(sets: LocalSet[]) {

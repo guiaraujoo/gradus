@@ -157,7 +157,8 @@ export async function finishSession(sessionId: string) {
   if (error) throw new Error(`Erro ao finalizar sessão: ${error.message}`);
 
   refreshAppPages();
-  redirect("/inicio");
+  // Tela de conclusão, com o resumo e as conquistas do treino
+  redirect(`/sessoes/${id}?concluido=1`);
 }
 
 /** Descarta a sessão em andamento (e as séries registradas nela). */
