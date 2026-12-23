@@ -19,9 +19,67 @@
   --color-stone: #77776f;
   --color-paper: #f1efe8;
   --color-danger: #ff5c4d;
+  /* Sempre escura, nos dois temas: ícones sobre o verde */
+  --color-night: #171717;
 
   --font-display: var(--font-anton), "Arial Narrow", sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Tema claro: o inverso do escuro, com a mesma paleta. O fundo vira o
+ * #F1EFE8, os cartões ficam brancos e o texto vira #171717. Escolhido no
+ * Perfil e guardado no aparelho (ver theme-script.tsx).
+ *
+ * Os textos em verde, lilás e vermelho ganham um tom mais escuro da mesma cor:
+ * o verde ácido e o lilás claro sobre fundo claro ficam ilegíveis.
+ */
+:root {
+  color-scheme: dark;
+  --text-acid: #b9f451;
+  --text-violet-soft: #b9a3d6;
+  --text-danger: #ff5c4d;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-ink: #f1efe8;
+  --color-ink-soft: #ffffff;
+  --color-ink-line: #dedad0;
+  --color-paper: #171717;
+  --color-stone: #6b6b64;
+  --text-acid: #46710b;
+  --text-violet-soft: #8064a2;
+  --text-danger: #c4382a;
+}
+
+/*
+ * Blocos com fundo colorido (verde, lilás, vermelho) e os "ilhas" escuras
+ * continuam com as cores do tema escuro por dentro: texto escuro sobre o
+ * verde, botão preto com texto verde dentro do cartão do treino de hoje.
+ */
+:root[data-theme="light"] :is(.bg-acid, .bg-acid-dark, .bg-violet, .bg-violet-soft, .bg-danger, .theme-dark) {
+  --color-ink: #171717;
+  --color-ink-soft: #222222;
+  --color-ink-line: #2e2e2c;
+  --color-paper: #f1efe8;
+  --color-stone: #77776f;
+  --text-acid: #b9f451;
+  --text-violet-soft: #b9a3d6;
+  --text-danger: #ff5c4d;
+}
+
+:root[data-theme="light"] .text-acid,
+:root[data-theme="light"] .group:hover .group-hover\:text-acid,
+:root[data-theme="light"] .active\:text-acid:active {
+  color: var(--text-acid);
+}
+:root[data-theme="light"] .text-violet-soft {
+  color: var(--text-violet-soft);
+}
+:root[data-theme="light"] .text-danger,
+:root[data-theme="light"] .hover\:text-danger:hover {
+  color: var(--text-danger);
 }
 
 html {

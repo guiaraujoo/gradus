@@ -275,7 +275,7 @@ function RestPill({
   return (
     <section
       aria-label="Descanso"
-      className="pointer-events-auto relative flex h-14 items-center gap-2 overflow-hidden rounded-2xl bg-violet-soft/95 pl-4 pr-1.5 text-ink shadow-xl"
+      className="pointer-events-auto relative flex h-14 items-center gap-2 overflow-hidden theme-dark rounded-2xl bg-violet-soft/95 pl-4 pr-1.5 text-ink shadow-xl"
     >
       {/* Faixa que esvazia conforme o tempo passa */}
       <span

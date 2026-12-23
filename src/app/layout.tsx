@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Inter } from "next/font/google";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
+import { ThemeScript } from "@/components/theme-script";
 import "./globals.css";
 
 const anton = Anton({
@@ -45,7 +46,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="pt-BR"
       className={`${anton.variable} ${inter.variable} h-full antialiased`}
+      // O script do tema muda data-theme antes da hidratação
+      suppressHydrationWarning
     >
+      <head>
+        <ThemeScript />
+      </head>
       <body className="min-h-full bg-ink font-sans text-paper">
         {children}
         <ServiceWorkerRegister />

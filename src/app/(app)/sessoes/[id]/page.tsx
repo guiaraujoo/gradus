@@ -132,7 +132,7 @@ function Conclusion({
   return (
     <section aria-labelledby="conclusao-titulo" className="flex flex-col gap-3">
       <div className="relative flex flex-col gap-1 overflow-hidden rounded-3xl bg-acid p-5 text-ink">
-        <Sparkle className="absolute top-5 right-5 size-7 text-ink" />
+        <Sparkle className="absolute top-5 right-5 size-7 text-night" />
         <p className="text-xs font-semibold uppercase tracking-[0.2em]">{session.workoutName}</p>
         <h2 id="conclusao-titulo" className="font-display text-5xl uppercase leading-[0.9]">
           Treino

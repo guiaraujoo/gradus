@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Card } from "@/components/ui/card";
 import { WEIGH_IN_DAYS, monthLabel } from "@/lib/dates";
 import { getProfile, getProfileTotals } from "@/lib/data/profile";
+import { ThemeSwitcher } from "./theme-switcher";
 
 export const metadata: Metadata = { title: "Perfil" };
 
@@ -117,6 +118,14 @@ async function ProfileContent({ searchParams }: { searchParams: PageProps<"/perf
             value="Alterar senha"
           />
         </Card>
+      </section>
+
+      <section aria-labelledby="aparencia-titulo" className="flex flex-col gap-3">
+        <h2 id="aparencia-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+          Aparência
+        </h2>
+        <ThemeSwitcher />
+        <p className="text-xs text-stone">Vale para este aparelho.</p>
       </section>
 
       {profile.role === "admin" ? (
