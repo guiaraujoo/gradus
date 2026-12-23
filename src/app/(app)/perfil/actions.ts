@@ -67,6 +67,18 @@ async function passwordMatches(email: string, password: string) {
 
 const wrongPassword = { currentPassword: ["Senha atual incorreta."] };
 
+/** Meta de dias de treino por semana (1 a 7) ou null para tirar a meta. */
+export async function setWeeklyGoal(days: number | null): Promise<{ ok: boolean }> {
+  const parsed = z.int().min(1).max(7).nullable().safeParse(days);
+  if (!parsed.success) return { ok: false };
+  const user = await getSessionUser();
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update({ weekly_goal_days: parsed.data }).eq("id", user.id);
+  if (error) return { ok: false };
+  revalidatePath("/(app)", "layout");
+  return { ok: true };
+}
+
 /** Nome e dia de referência para a pesagem (F09). */
 export async function updateProfileData(_prev: ProfileFormState, formData: FormData): Promise<ProfileFormState> {
   const values = { name: String(formData.get("name") ?? ""), weekday: String(formData.get("weekday") ?? "") };

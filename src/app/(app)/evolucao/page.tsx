@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
-import { ChevronDown, ChevronRight, Scale, TrendingUp } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, Scale, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
-import { relativeDay } from "@/lib/dates";
+import { monthKey, relativeDay } from "@/lib/dates";
 import { getMuscleVolume, getStrengthGains, spanLabel, type MuscleVolume, type StrengthGain } from "@/lib/data/insights";
 import { getProgressOverview, type ExerciseProgress, type ProgressGroup, type Trend } from "@/lib/data/progress";
 import { formatDelta, formatKg, plural } from "@/lib/utils";
@@ -27,6 +28,9 @@ export default function ProgressPage() {
         }
       >
         <Overview />
+      </Suspense>
+      <Suspense fallback={null}>
+        <MonthReportLink />
       </Suspense>
       <Link href="/evolucao/peso">
         <Card className="flex items-center gap-4 hover:bg-ink-line/40">
@@ -203,11 +207,11 @@ function StrengthSection({ gains }: { gains: StrengthGain[] }) {
             <li key={gain.exerciseId}>
               <Link
                 href={`/evolucao/${gain.exerciseId}?grafico=1rm`}
-                className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0 hover:opacity-80"
+                className="flex items-center gap-3 py-3 first:pt-0 last:pb-0 hover:opacity-80"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{gain.name}</span>
-                  <span className="block text-sm text-stone">
+                  <span className="mt-0.5 block text-sm leading-snug text-stone">
                     1RM {formatKg(gain.firstKg)} → {formatKg(gain.latestKg)} · {spanLabel(gain.firstAt, gain.latestAt)}
                   </span>
                 </span>
@@ -235,7 +239,7 @@ function formatGain(percent: number) {
 function MuscleVolumeSection({ groups }: { groups: MuscleVolume[] }) {
   const shown = groups.slice(0, 10);
   const max = Math.max(1, ...shown.map((group) => Math.max(group.sets, group.weeklyAverage)));
-  const behind = shown.filter((group) => group.weeklyAverage >= 3 && group.sets < group.weeklyAverage * 0.6);
+  const behind = shown.filter((group) => group.weeklyAverage >= 2 && group.sets < group.weeklyAverage * 0.6);
   const hasAverage = shown.some((group) => group.weeklyAverage > 0);
 
   return (
@@ -288,5 +292,22 @@ function MuscleVolumeSection({ groups }: { groups: MuscleVolume[] }) {
         ) : null}
       </Card>
     </section>
+  );
+}
+
+/** O mês atual lê o relógio: precisa de connection() e de <Suspense>. */
+async function MonthReportLink() {
+  await connection();
+  return (
+    <Link href={`/evolucao/mes/${monthKey(new Date())}`}>
+      <Card className="flex items-center gap-4 hover:bg-ink-line/40">
+        <CalendarDays className="size-7 shrink-0 text-violet-soft" aria-hidden />
+        <span className="flex-1">
+          <span className="block font-semibold">Resumo do mês</span>
+          <span className="block text-sm text-stone">Treinos, recordes e o que mais evoluiu, mês a mês</span>
+        </span>
+        <ChevronRight className="size-5 text-stone" aria-hidden />
+      </Card>
+    </Link>
   );
 }

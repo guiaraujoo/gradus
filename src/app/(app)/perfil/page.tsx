@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { WEIGH_IN_DAYS, monthLabel } from "@/lib/dates";
 import { getProfile, getProfileTotals } from "@/lib/data/profile";
 import { ThemeSwitcher } from "./theme-switcher";
+import { WeeklyGoalPicker } from "./weekly-goal";
 
 export const metadata: Metadata = { title: "Perfil" };
 
@@ -118,6 +119,13 @@ async function ProfileContent({ searchParams }: { searchParams: PageProps<"/perf
             value="Alterar senha"
           />
         </Card>
+      </section>
+
+      <section id="meta" aria-labelledby="meta-titulo" className="flex scroll-mt-6 flex-col gap-3">
+        <h2 id="meta-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
+          Meta semanal
+        </h2>
+        <WeeklyGoalPicker initial={profile.weeklyGoalDays} />
       </section>
 
       <section aria-labelledby="aparencia-titulo" className="flex flex-col gap-3">
