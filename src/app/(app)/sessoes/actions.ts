@@ -91,6 +91,7 @@ const setSchema = z.object({
     .max(200, "Use até 200 caracteres na observação.")
     .nullable()
     .transform((value) => value || null),
+  repsInReserve: z.int().min(0).max(3).nullable().optional().transform((value) => value ?? null),
 });
 
 export type SetInput = z.input<typeof setSchema>;
@@ -115,6 +116,7 @@ export async function saveSessionSet(input: SetInput): Promise<SetResult> {
       reps: set.reps,
       weight_kg: set.weightKg,
       notes: set.notes,
+      reps_in_reserve: set.repsInReserve,
     },
     { onConflict: "id" },
   );

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight, Check, Dumbbell, HeartPulse, Play, Plus } from "lucide-react";
+import { ArrowRight, CalendarHeart, Check, Dumbbell, Flame, HeartPulse, Play, Plus, Target } from "lucide-react";
 import { CardioIcon } from "@/components/cardio-icon";
 import { LogoWordmark, Sparkle } from "@/components/logo";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { WEEKDAY_LETTERS, WEEKDAY_NAMES, formatDuration, formatTime, relativeDay } from "@/lib/dates";
+import { WEEKDAY_LETTERS, WEEKDAY_NAMES, formatDuration, formatTime, monthStart, relativeDay } from "@/lib/dates";
 import { getDashboard, type Activity, type Dashboard } from "@/lib/data/dashboard";
 import type { WorkoutSummary } from "@/lib/data/workouts";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,13 @@ async function DashboardContent() {
 
       {data.activeSession ? <ActiveSessionBanner session={data.activeSession} /> : null}
 
-      <WeekStrip week={data.week} sessionsThisWeek={data.stats.sessionsThisWeek} />
+      {!data.activeSession && data.daysSinceLastActivity !== null && data.daysSinceLastActivity >= 4 ? (
+        <ComebackNudge days={data.daysSinceLastActivity} />
+      ) : null}
+
+      <WeekStrip week={data.week} sessionsThisWeek={data.stats.sessionsThisWeek} goal={data.goal} />
+
+      {data.lastMonthReport ? <MonthReportBanner month={data.lastMonthReport} /> : null}
 
       <TodayWorkouts data={data} />
 
@@ -76,7 +82,84 @@ function ActiveSessionBanner({ session }: { session: NonNullable<Dashboard["acti
   );
 }
 
-function WeekStrip({ week, sessionsThisWeek }: { week: Dashboard["week"]; sessionsThisWeek: number }) {
+/** Lembrete gentil depois de alguns dias sem treinar. */
+function ComebackNudge({ days }: { days: number }) {
+  return (
+    <p className="flex items-center gap-3 rounded-2xl bg-violet-soft/15 p-4 text-sm ring-1 ring-violet-soft/30">
+      <CalendarHeart className="size-6 shrink-0 text-violet-soft" aria-hidden />
+      <span>
+        <strong className="font-semibold">Faz {days} dias sem treinar.</strong> Bora voltar? Um treino curto já conta.
+      </span>
+    </p>
+  );
+}
+
+/** Na primeira semana do mês: o resumo do mês anterior. */
+function MonthReportBanner({ month }: { month: string }) {
+  const name = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "America/Sao_Paulo" }).format(
+    new Date(monthStart(month).getTime() + 86_400_000),
+  );
+  return (
+    <Link
+      href={`/evolucao/mes/${month}`}
+      className="flex items-center gap-4 rounded-2xl bg-violet-soft p-4 text-ink hover:opacity-90"
+    >
+      <Sparkle className="size-7 shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-semibold uppercase tracking-wider">Resumo do mês</span>
+        <span className="block font-display text-2xl uppercase leading-tight">Seu {name} está pronto</span>
+      </span>
+      <ArrowRight className="size-5 shrink-0" aria-hidden />
+    </Link>
+  );
+}
+
+function GoalProgress({ goal }: { goal: NonNullable<Dashboard["goal"]> }) {
+  const percent = Math.min(100, (goal.doneThisWeek / goal.days) * 100);
+  const missing = goal.days - goal.doneThisWeek;
+  return (
+    <div className="flex flex-col gap-2" data-testid="meta-semanal">
+      <div
+        className="h-2 overflow-hidden rounded-full bg-ink-soft ring-1 ring-ink-line"
+        role="progressbar"
+        aria-label="Meta da semana"
+        aria-valuemin={0}
+        aria-valuemax={goal.days}
+        aria-valuenow={Math.min(goal.doneThisWeek, goal.days)}
+      >
+        <div className="h-full rounded-full bg-acid" style={{ width: `${percent}%` }} />
+      </div>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        {goal.met ? (
+          <span className="inline-flex items-center gap-1.5 font-semibold text-acid">
+            <Target className="size-4" aria-hidden />
+            Meta da semana batida!
+          </span>
+        ) : (
+          <span className="text-stone">
+            Faltam <strong className="font-semibold text-paper">{missing}</strong> {missing === 1 ? "dia" : "dias"} para a meta
+          </span>
+        )}
+        {goal.streakWeeks >= 2 || (goal.met && goal.streakWeeks >= 1) ? (
+          <span className="inline-flex items-center gap-1 text-stone">
+            <Flame className="size-4 text-violet-soft" aria-hidden />
+            {goal.streakWeeks} {goal.streakWeeks === 1 ? "semana" : "semanas seguidas"}
+          </span>
+        ) : null}
+      </p>
+    </div>
+  );
+}
+
+function WeekStrip({
+  week,
+  sessionsThisWeek,
+  goal,
+}: {
+  week: Dashboard["week"];
+  sessionsThisWeek: number;
+  goal: Dashboard["goal"];
+}) {
   const trained = new Set(week.trainedDays);
   const activeDays = week.days.filter((day) => trained.has(day)).length;
 
@@ -86,10 +169,19 @@ function WeekStrip({ week, sessionsThisWeek }: { week: Dashboard["week"]; sessio
         <h2 id="semana-titulo" className="text-sm font-semibold uppercase tracking-wider text-stone">
           Esta semana
         </h2>
-        <p className="text-sm text-stone">
-          {activeDays} {activeDays === 1 ? "dia ativo" : "dias ativos"} · {sessionsThisWeek}{" "}
-          {sessionsThisWeek === 1 ? "treino" : "treinos"}
-        </p>
+        {goal ? (
+          <p className="text-sm text-stone">
+            <strong className="font-semibold text-paper">
+              {goal.doneThisWeek} de {goal.days}
+            </strong>{" "}
+            dias · {sessionsThisWeek} {sessionsThisWeek === 1 ? "treino" : "treinos"}
+          </p>
+        ) : (
+          <p className="text-sm text-stone">
+            {activeDays} {activeDays === 1 ? "dia ativo" : "dias ativos"} · {sessionsThisWeek}{" "}
+            {sessionsThisWeek === 1 ? "treino" : "treinos"}
+          </p>
+        )}
       </div>
       <ol className="grid grid-cols-7 gap-2">
         {week.days.map((day, index) => {
@@ -115,6 +207,14 @@ function WeekStrip({ week, sessionsThisWeek }: { week: Dashboard["week"]; sessio
           );
         })}
       </ol>
+      {goal ? (
+        <GoalProgress goal={goal} />
+      ) : (
+        <Link href="/perfil#meta" className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-acid">
+          <Target className="size-4" aria-hidden />
+          Definir meta semanal
+        </Link>
+      )}
     </section>
   );
 }

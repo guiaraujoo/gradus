@@ -1,6 +1,7 @@
 import "server-only";
 import { getSessionUser } from "@/lib/auth";
 import { relativeDay } from "@/lib/dates";
+import { suggestLoad, type LoadSuggestion } from "@/lib/load-suggestion";
 import { createClient } from "@/lib/supabase/server";
 
 export type LoggedSet = {
@@ -10,6 +11,8 @@ export type LoggedSet = {
   reps: number;
   weightKg: number;
   notes: string | null;
+  /** Repetições que ainda sairiam: 0 a 2, ou 3 = três ou mais (null = não informado). */
+  repsInReserve: number | null;
 };
 
 /** Última vez que o exercício foi feito antes desta sessão (F11). */
@@ -19,7 +22,7 @@ export type PreviousPerformance = {
   startedAt: string;
   /** "ontem", "há 3 dias", "12 de dez." */
   whenLabel: string;
-  sets: { reps: number; weightKg: number; notes: string | null }[];
+  sets: { reps: number; weightKg: number; notes: string | null; repsInReserve: number | null }[];
 };
 
 export type SessionExercise = {
@@ -35,6 +38,8 @@ export type SessionExercise = {
   sets: LoggedSet[];
   /** null quando não há registros anteriores. */
   previous: PreviousPerformance | null;
+  /** Subir ou manter a carga, pela última vez e pela meta (null = sem base para sugerir). */
+  suggestion: LoadSuggestion | null;
 };
 
 export type SessionDetail = {
@@ -65,7 +70,7 @@ export async function getSession(id: string): Promise<SessionDetail | null> {
       `id, workout_id, workout_name, status, started_at, finished_at, notes,
        workout:workouts(workout_exercises(exercise_id, position, target_sets, target_reps,
          exercise:exercises(name, image_path, machine:machines(image_path), muscle_group:muscle_groups(name)))),
-       session_sets(id, exercise_id, set_number, reps, weight_kg, notes,
+       session_sets(id, exercise_id, set_number, reps, weight_kg, notes, reps_in_reserve,
          exercise:exercises(name, image_path, machine:machines(image_path), muscle_group:muscle_groups(name)))`,
     )
     .eq("id", id)
@@ -108,6 +113,7 @@ export async function getSession(id: string): Promise<SessionDetail | null> {
       reps: set.reps,
       weightKg: Number(set.weight_kg),
       notes: set.notes,
+      repsInReserve: set.reps_in_reserve,
     });
   }
 
@@ -118,7 +124,17 @@ export async function getSession(id: string): Promise<SessionDetail | null> {
     data.started_at,
     list.map((exercise) => exercise.exerciseId),
   );
-  for (const exercise of list) exercise.previous = previous.get(exercise.exerciseId) ?? null;
+  for (const exercise of list) {
+    exercise.previous = previous.get(exercise.exerciseId) ?? null;
+    exercise.suggestion =
+      exercise.previous && exercise.inWorkout
+        ? suggestLoad({
+            previousSets: exercise.previous.sets,
+            targetSets: exercise.targetSets,
+            targetReps: exercise.targetReps,
+          })
+        : null;
+  }
 
   return {
     id: data.id,
@@ -140,6 +156,7 @@ function describe(exerciseId: string, exercise: ExerciseInfo) {
     imagePath: exercise?.image_path ?? exercise?.machine?.image_path ?? null,
     sets: [] as LoggedSet[],
     previous: null,
+    suggestion: null,
   };
 }
 
@@ -156,7 +173,7 @@ async function getPreviousPerformances(supabase: Client, userId: string, before:
     exerciseIds.map((exerciseId) =>
       supabase
         .from("workout_sessions")
-        .select("id, workout_name, started_at, session_sets!inner(set_number, reps, weight_kg, notes)")
+        .select("id, workout_name, started_at, session_sets!inner(set_number, reps, weight_kg, notes, reps_in_reserve)")
         .eq("user_id", userId)
         .eq("status", "finished")
         .lt("started_at", before)
@@ -178,7 +195,12 @@ async function getPreviousPerformances(supabase: Client, userId: string, before:
       whenLabel: relativeDay(data.started_at, now),
       sets: [...data.session_sets]
         .sort((a, b) => a.set_number - b.set_number)
-        .map((set) => ({ reps: set.reps, weightKg: Number(set.weight_kg), notes: set.notes })),
+        .map((set) => ({
+          reps: set.reps,
+          weightKg: Number(set.weight_kg),
+          notes: set.notes,
+          repsInReserve: set.reps_in_reserve,
+        })),
     });
   });
   return previous;

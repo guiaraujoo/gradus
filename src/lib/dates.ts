@@ -136,3 +136,34 @@ export function toLocalInput(date: Date | string) {
 export function fromLocalInput(value: string) {
   return new Date(`${value}:00-03:00`);
 }
+
+/** Segunda-feira da semana de um dia ("2026-12-17" → "2026-12-14"). */
+export function weekStartKey(key: string) {
+  const day = new Date(`${key}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  return day.toISOString().slice(0, 10);
+}
+
+/** Soma dias a uma data "2026-12-17". */
+export function addDays(key: string, days: number) {
+  const day = new Date(`${key}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+/** Dias de calendário entre duas datas "2026-12-17". */
+export function daysBetweenKeys(fromKey: string, toKey: string) {
+  return daysBetween(fromKey, toKey);
+}
+
+/** Início do mês "2026-12" no fuso de Brasília (UTC-3 fixo). */
+export function monthStart(month: string) {
+  return new Date(`${month}-01T00:00:00-03:00`);
+}
+
+/** "2026-12" → "2027-01"; com -1, o mês anterior. */
+export function shiftMonth(month: string, delta: number) {
+  const [year, value] = month.split("-").map(Number);
+  const date = new Date(Date.UTC(year, value - 1 + delta, 1));
+  return date.toISOString().slice(0, 7);
+}

@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
-import { ArrowDown, Check, ChevronDown, CloudOff, Copy, History, Loader2, Minus, MoreHorizontal, Plus, RotateCw, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, CloudOff, Copy, Equal, History, Loader2, Minus, MoreHorizontal, Plus, RotateCw, Sparkles } from "lucide-react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { PreviousPerformance, SessionExercise } from "@/lib/data/sessions";
+import type { LoadSuggestion } from "@/lib/load-suggestion";
 import { ExercisePhoto } from "./exercise-photo";
 import { OfflinePill, SessionDock, useRestTimer } from "./session-dock";
 import { cn, formatKg, randomId } from "@/lib/utils";
@@ -28,6 +29,8 @@ type LocalSet = {
   reps: number | null;
   weightKg: number | null;
   notes: string | null;
+  /** Repetições que ainda sairiam (esforço). Pode faltar em filas antigas do aparelho. */
+  repsInReserve?: number | null;
 };
 
 type LocalExercise = Omit<SessionExercise, "sets"> & { sets: LocalSet[] };
@@ -116,6 +119,7 @@ export function SessionLogger({ sessionId, inProgress, startedAt, exercises: ini
                     reps: op.set.reps ?? 0,
                     weightKg: op.set.weightKg ?? 0,
                     notes: op.set.notes,
+                    repsInReserve: op.set.repsInReserve ?? null,
                   });
 
             // Só tira da fila se não houve nova alteração enquanto enviava
@@ -241,16 +245,19 @@ export function SessionLogger({ sessionId, inProgress, startedAt, exercises: ini
 
   function addSet(exercise: LocalExercise, copyFrom?: LocalSet) {
     // Copia a série escolhida ou a última; na primeira, parte do que foi
-    // feito da última vez (F11) e, sem histórico, da meta do treino
+    // feito da última vez (F11), com a carga sugerida, e, sem histórico, da
+    // meta do treino
     const last = copyFrom ?? exercise.sets.at(-1);
     const previous = exercise.previous?.sets[0];
+    const suggested = inProgress && exercise.suggestion?.kind === "up" ? exercise.suggestion : null;
     const set: LocalSet = {
       id: randomId(),
       exerciseId: exercise.exerciseId,
       setNumber: takeNumber(exercise.exerciseId),
-      reps: last ? last.reps : (previous?.reps ?? firstNumber(exercise.targetReps)),
-      weightKg: last ? last.weightKg : (previous?.weightKg ?? null),
+      reps: last ? last.reps : suggested ? firstNumber(exercise.targetReps) : (previous?.reps ?? firstNumber(exercise.targetReps)),
+      weightKg: last ? last.weightKg : (suggested?.weightKg ?? previous?.weightKg ?? null),
       notes: null,
+      repsInReserve: null,
     };
     updateSets(exercise.exerciseId, (sets) => [...sets, set]);
     if (set.reps !== null) enqueue(set.id, { kind: "save", set });
@@ -596,7 +603,12 @@ function ExerciseCard({
         ) : null}
       </div>
 
-      <PreviousSummary exerciseId={exercise.exerciseId} previous={exercise.previous} inProgress={inProgress} />
+      <PreviousSummary
+        exerciseId={exercise.exerciseId}
+        previous={exercise.previous}
+        suggestion={inProgress ? exercise.suggestion : null}
+        inProgress={inProgress}
+      />
 
       {exercise.sets.length > 0 ? (
         <div className="flex flex-col gap-2" role="group" aria-label={`Séries de ${exercise.name}`}>
@@ -643,10 +655,12 @@ function ExerciseCard({
 function PreviousSummary({
   exerciseId,
   previous,
+  suggestion,
   inProgress,
 }: {
   exerciseId: string;
   previous: PreviousPerformance | null;
+  suggestion: LoadSuggestion | null;
   inProgress: boolean;
 }) {
   if (!previous) {
@@ -685,6 +699,13 @@ function PreviousSummary({
           >
             <span className="sr-only">Série {index + 1}: </span>
             {formatKg(set.weightKg)} × {set.reps}
+            {set.repsInReserve !== null ? (
+              <span className="ml-1 text-xs font-medium text-stone" title="Repetições que ainda sairiam">
+                <span aria-hidden>· </span>
+                <span className="sr-only">, </span>
+                {effortShort(set.repsInReserve)}
+              </span>
+            ) : null}
           </li>
         ))}
       </ol>
@@ -699,7 +720,38 @@ function PreviousSummary({
           )}
         </ul>
       ) : null}
+      {suggestion ? <SuggestionLine suggestion={suggestion} /> : null}
     </section>
+  );
+}
+
+/** Subir ou manter a carga hoje, com o motivo. */
+function SuggestionLine({ suggestion }: { suggestion: LoadSuggestion }) {
+  const up = suggestion.kind === "up";
+  return (
+    <div
+      data-testid="sugestao-carga"
+      className={cn(
+        "flex items-start gap-2.5 rounded-lg px-2.5 py-2 ring-1",
+        up ? "bg-acid/10 ring-acid/40" : "bg-ink-soft ring-ink-line",
+      )}
+    >
+      <span
+        className={cn(
+          "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full",
+          up ? "bg-acid text-ink" : "bg-ink-line text-paper",
+        )}
+        aria-hidden
+      >
+        {up ? <ArrowUp className="size-3.5" strokeWidth={3} /> : <Equal className="size-3.5" strokeWidth={3} />}
+      </span>
+      <p className="min-w-0 flex-1 text-sm">
+        <span className={cn("font-semibold", up && "text-acid")}>
+          {up ? `Subir carga: hoje tente ${formatKg(suggestion.weightKg)}` : `Manter ${formatKg(suggestion.weightKg)}`}
+        </span>
+        <span className="block text-xs text-stone">{suggestion.reason}</span>
+      </p>
+    </div>
   );
 }
 
@@ -796,6 +848,14 @@ function SetRow({ set, position, exerciseName, error, autoFocus, onChange, onDup
         </Button>
       </div>
 
+      {set.reps !== null ? (
+        <EffortPicker
+          value={set.repsInReserve ?? null}
+          label={label}
+          onChange={(repsInReserve) => onChange({ ...set, repsInReserve })}
+        />
+      ) : null}
+
       {set.notes && !open ? <p className="pl-7 text-xs text-stone">“{set.notes}”</p> : null}
 
       {shownError ? (
@@ -852,6 +912,61 @@ function SetRow({ set, position, exerciseName, error, autoFocus, onChange, onDup
           )}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+const EFFORT_OPTIONS = [
+  { value: 0, label: "0", title: "No limite: não sairia mais nenhuma" },
+  { value: 1, label: "1", title: "Sairia mais 1" },
+  { value: 2, label: "2", title: "Sairiam mais 2" },
+  { value: 3, label: "3+", title: "Sairiam 3 ou mais" },
+];
+
+/** "no limite", "+1", "+3" — para o resumo da última vez. */
+function effortShort(value: number) {
+  return value === 0 ? "no limite" : `sobrou ${value === 3 ? "3+" : value}`;
+}
+
+/**
+ * Esforço da série (opcional): quantas repetições ainda sairiam. Um toque
+ * escolhe; tocar de novo no mesmo desmarca. Ajuda a sugerir a próxima carga.
+ */
+function EffortPicker({
+  value,
+  label,
+  onChange,
+}: {
+  value: number | null;
+  label: string;
+  onChange: (value: number | null) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2 pl-7" role="radiogroup" aria-label={`Repetições que ainda sairiam, ${label}`}>
+      <span className="text-xs text-stone">Sobraram</span>
+      <div className="flex gap-1">
+        {EFFORT_OPTIONS.map((option) => {
+          const selected = value === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={option.title}
+              title={option.title}
+              onClick={() => onChange(selected ? null : option.value)}
+              className={cn(
+                "hit-area h-7 min-w-8 rounded-full px-2 text-xs font-semibold ring-1 transition-colors",
+                selected ? "bg-violet-soft text-ink ring-violet-soft" : "text-stone ring-ink-line hover:text-paper",
+              )}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+      <span className="text-xs text-stone">{value === null ? "reps?" : value === 0 ? "no limite" : "reps"}</span>
     </div>
   );
 }
