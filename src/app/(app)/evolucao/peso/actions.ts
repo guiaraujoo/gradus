@@ -129,26 +129,21 @@ export async function deleteBodyWeight(id: string) {
   redirect("/evolucao/peso?aviso=excluido");
 }
 
-export type WeekdayState = { savedAt?: number; error?: string };
-
-/** Dia da semana de referência para as pesagens (opcional). */
-export async function setWeighInWeekday(_prev: WeekdayState, formData: FormData): Promise<WeekdayState> {
-  const raw = String(formData.get("weekday") ?? "");
-  const parsed = z
-    .union([z.literal(""), z.coerce.number().int().min(0).max(6)])
-    .safeParse(raw);
-  if (!parsed.success) return { error: "Dia inválido." };
+/** Dias da semana de referência para as pesagens (0 = domingo ... 6 = sábado). */
+export async function setWeighInWeekdays(days: number[]): Promise<{ ok: boolean }> {
+  const parsed = z.array(z.int().min(0).max(6)).max(7).safeParse(days);
+  if (!parsed.success) return { ok: false };
 
   const user = await getSessionUser();
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({ weigh_in_weekday: parsed.data === "" ? null : parsed.data })
+    .update({ weigh_in_weekdays: [...new Set(parsed.data)].sort() })
     .eq("id", user.id);
-  if (error) return { error: "Não foi possível salvar o dia." };
+  if (error) return { ok: false };
 
   refresh();
-  return { savedAt: Date.now() };
+  return { ok: true };
 }
 
 export type GoalState = { error?: string; savedAt?: number; values?: { goalKg: string; goalDate: string } };

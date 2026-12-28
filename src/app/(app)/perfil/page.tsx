@@ -5,7 +5,7 @@ import { Check, ChevronRight, KeyRound, LogOut, Mail, ShieldCheck, UserRound } f
 import { logout } from "@/app/(auth)/actions";
 import { SubmitButton } from "@/components/submit-button";
 import { Card } from "@/components/ui/card";
-import { WEIGH_IN_DAYS, monthLabel } from "@/lib/dates";
+import { monthLabel, weighInLabel } from "@/lib/dates";
 import { getProfile, getProfileTotals } from "@/lib/data/profile";
 import { ThemeSwitcher } from "./theme-switcher";
 import { WeeklyGoalPicker } from "./weekly-goal";
@@ -45,7 +45,7 @@ function initials(name: string, email: string) {
 async function ProfileContent({ searchParams }: { searchParams: PageProps<"/perfil">["searchParams"] }) {
   const [query, profile, totals] = await Promise.all([searchParams, getProfile(), getProfileTotals()]);
   const notice = typeof query.aviso === "string" ? NOTICES[query.aviso] : undefined;
-  const weekday = profile.weighInWeekday === null ? null : WEIGH_IN_DAYS[profile.weighInWeekday];
+  const weekday = weighInLabel(profile.weighInWeekdays);
 
   return (
     <>

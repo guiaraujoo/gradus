@@ -24,10 +24,7 @@ const dataSchema = z.object({
     .min(2, "Informe seu nome.")
     .max(60, "Use no máximo 60 caracteres.")
     .transform((value) => value.replace(/\s+/g, " ")),
-  weekday: z.union([
-    z.literal("").transform(() => null),
-    z.coerce.number().int().min(0, "Dia inválido.").max(6, "Dia inválido."),
-  ]),
+  weekdays: z.array(z.coerce.number().int().min(0, "Dia inválido.").max(6, "Dia inválido.")).max(7),
 });
 
 const emailSchema = z.object({
@@ -81,15 +78,16 @@ export async function setWeeklyGoal(days: number | null): Promise<{ ok: boolean 
 
 /** Nome e dia de referência para a pesagem (F09). */
 export async function updateProfileData(_prev: ProfileFormState, formData: FormData): Promise<ProfileFormState> {
-  const values = { name: String(formData.get("name") ?? ""), weekday: String(formData.get("weekday") ?? "") };
-  const parsed = dataSchema.safeParse(values);
+  const weekdays = formData.getAll("weekdays").map(String);
+  const values = { name: String(formData.get("name") ?? ""), weekdays: weekdays.join(",") };
+  const parsed = dataSchema.safeParse({ name: values.name, weekdays });
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
 
   const user = await getSessionUser();
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({ name: parsed.data.name, weigh_in_weekday: parsed.data.weekday })
+    .update({ name: parsed.data.name, weigh_in_weekdays: [...new Set(parsed.data.weekdays)].sort() })
     .eq("id", user.id);
   if (error) return { error: "Não foi possível salvar. Tente novamente.", values };
 

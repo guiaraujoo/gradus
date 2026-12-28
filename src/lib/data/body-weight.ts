@@ -21,8 +21,8 @@ function toBodyWeight(row: Row): BodyWeight {
 
 export type BodyWeightOverview = {
   today: string;
-  /** 0 = domingo ... 6 = sábado; null = sem dia definido. */
-  weighInWeekday: number | null;
+  /** Dias de pesagem: 0 = domingo ... 6 = sábado (vazio = sem dia fixo). */
+  weighInWeekdays: number[];
   /** Meta de peso em kg; null = sem meta. */
   goalKg: number | null;
   /** Prazo da meta ("2027-03-30"); null = sem prazo. */
@@ -59,7 +59,7 @@ export async function getBodyWeightOverview(period: Period): Promise<BodyWeightO
   }
 
   const [profile, recent, total, records, first] = await Promise.all([
-    supabase.from("profiles").select("weigh_in_weekday, weight_goal_kg, weight_goal_date").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("weigh_in_weekdays, weight_goal_kg, weight_goal_date").eq("id", user.id).maybeSingle(),
     supabase
       .from("body_weights")
       .select("id, measured_on, weight_kg, notes")
@@ -83,7 +83,7 @@ export async function getBodyWeightOverview(period: Period): Promise<BodyWeightO
   const recentRows = (recent.data ?? []).map(toBodyWeight);
   return {
     today,
-    weighInWeekday: profile.data?.weigh_in_weekday ?? null,
+    weighInWeekdays: profile.data?.weigh_in_weekdays ?? [],
     goalKg: profile.data?.weight_goal_kg == null ? null : Number(profile.data.weight_goal_kg),
     goalDate: profile.data?.weight_goal_date ?? null,
     first: first.data ? toBodyWeight(first.data) : null,

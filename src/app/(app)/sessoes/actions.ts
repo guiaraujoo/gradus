@@ -142,6 +142,62 @@ export async function deleteSessionSet(setId: string): Promise<SetResult> {
   return { ok: true };
 }
 
+// ---------------------------------------------------------------------------
+// Tirar um exercício só do treino de hoje
+//
+// A ficha do treino não muda: o exercício volta na próxima sessão. As séries
+// dele registradas nesta sessão são apagadas.
+// ---------------------------------------------------------------------------
+
+async function changeSkipped(sessionId: string, exerciseId: string, skip: boolean): Promise<SetResult> {
+  const ids = z.object({ sessionId: idSchema, exerciseId: idSchema }).safeParse({ sessionId, exerciseId });
+  if (!ids.success) return { ok: false, error: "Exercício inválido." };
+
+  const user = await getSessionUser();
+  const supabase = await createClient();
+  const { data: session } = await supabase
+    .from("workout_sessions")
+    .select("id, status, skipped_exercise_ids")
+    .eq("id", ids.data.sessionId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!session) return { ok: false, error: "Sessão não encontrada." };
+  if (session.status !== "in_progress") return { ok: false, error: "Este treino já foi finalizado." };
+
+  if (skip) {
+    const { error } = await supabase
+      .from("session_sets")
+      .delete()
+      .eq("session_id", session.id)
+      .eq("exercise_id", ids.data.exerciseId)
+      .eq("user_id", user.id);
+    if (error) return { ok: false, error: "Não foi possível tirar o exercício." };
+  }
+
+  const current = new Set(session.skipped_exercise_ids ?? []);
+  if (skip) current.add(ids.data.exerciseId);
+  else current.delete(ids.data.exerciseId);
+  const { error } = await supabase
+    .from("workout_sessions")
+    .update({ skipped_exercise_ids: [...current] })
+    .eq("id", session.id)
+    .eq("user_id", user.id);
+  if (error) return { ok: false, error: skip ? "Não foi possível tirar o exercício." : "Não foi possível trazer o exercício de volta." };
+
+  revalidatePath(`/sessoes/${session.id}`);
+  return { ok: true };
+}
+
+/** Tira o exercício só desta sessão, apagando as séries dele registradas nela. */
+export async function skipSessionExercise(sessionId: string, exerciseId: string) {
+  return changeSkipped(sessionId, exerciseId, true);
+}
+
+/** Traz de volta um exercício tirado da sessão. */
+export async function restoreSessionExercise(sessionId: string, exerciseId: string) {
+  return changeSkipped(sessionId, exerciseId, false);
+}
+
 /** Atualiza dashboard e histórico depois de corrigir um treino já finalizado. */
 export async function refreshAfterSetChanges() {
   refreshAppPages();
