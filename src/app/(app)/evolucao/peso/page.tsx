@@ -65,7 +65,7 @@ async function Content({ searchParams }: Pick<Props, "searchParams">) {
       </Card>
 
       <Card>
-        <WeekdayForm weekday={data.weighInWeekday} />
+        <WeekdayForm weekdays={data.weighInWeekdays} />
       </Card>
 
       <Goal data={data} />
@@ -86,11 +86,15 @@ async function Content({ searchParams }: Pick<Props, "searchParams">) {
 }
 
 function Reminder({ data }: { data: BodyWeightOverview }) {
-  if (data.weighInWeekday === null) {
+  if (data.weighInWeekdays.length === 0) {
     return <p className="text-sm text-stone">Pese-se sempre nas mesmas condições para comparar melhor.</p>;
   }
   const todayIndex = asDate(data.today).getUTCDay();
-  const daysUntil = (data.weighInWeekday - todayIndex + 7) % 7;
+  // O dia de pesagem mais próximo (hoje conta como 0)
+  const next = data.weighInWeekdays
+    .map((day) => ({ day, daysUntil: (day - todayIndex + 7) % 7 }))
+    .sort((a, b) => a.daysUntil - b.daysUntil)[0];
+  const daysUntil = next.daysUntil;
   const weighedToday = data.latest?.measuredOn === data.today;
 
   if (daysUntil === 0) {
@@ -103,7 +107,7 @@ function Reminder({ data }: { data: BodyWeightOverview }) {
   }
   return (
     <p className="text-sm text-stone">
-      Próxima pesagem: {WEIGH_IN_DAYS[data.weighInWeekday]} ({daysUntil === 1 ? "amanhã" : `em ${daysUntil} dias`}).
+      Próxima pesagem: {WEIGH_IN_DAYS[next.day]} ({daysUntil === 1 ? "amanhã" : `em ${daysUntil} dias`}).
     </p>
   );
 }

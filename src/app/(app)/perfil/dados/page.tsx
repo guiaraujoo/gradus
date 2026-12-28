@@ -24,7 +24,7 @@ async function Content() {
   const profile = await getProfile();
   return (
     <Card>
-      <ProfileDataForm name={profile.name} weekday={profile.weighInWeekday} />
+      <ProfileDataForm name={profile.name} weekdays={profile.weighInWeekdays} />
     </Card>
   );
 }

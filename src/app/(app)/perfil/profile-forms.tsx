@@ -1,12 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { MailCheck } from "lucide-react";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { WEIGH_IN_DAYS } from "@/lib/dates";
+import { WeighInDaysPicker } from "@/components/weigh-in-days";
 import { changeEmail, changePassword, updateProfileData, type ProfileFormState } from "./actions";
 
 function FormError({ state }: { state: ProfileFormState }) {
@@ -17,10 +15,10 @@ function FormError({ state }: { state: ProfileFormState }) {
   ) : null;
 }
 
-/** Nome e dia de referência para a pesagem. */
-export function ProfileDataForm({ name, weekday }: { name: string; weekday: number | null }) {
+/** Nome e dias de referência para a pesagem. */
+export function ProfileDataForm({ name, weekdays }: { name: string; weekdays: number[] }) {
   const [state, action, pending] = useActionState<ProfileFormState, FormData>(updateProfileData, {});
-  const weekdayValue = state.values?.weekday ?? (weekday === null ? "" : String(weekday));
+  const [days, setDays] = useState(weekdays);
 
   return (
     <form action={action} className="flex flex-col gap-5" noValidate>
@@ -34,23 +32,13 @@ export function ProfileDataForm({ name, weekday }: { name: string; weekday: numb
         required
       />
       <div className="flex flex-col gap-2">
-        <Label htmlFor="weekday">Dia de referência para pesar</Label>
-        <Select
-          key={weekdayValue}
-          id="weekday"
-          name="weekday"
-          defaultValue={weekdayValue}
-          aria-describedby="weekday-hint"
-        >
-          <option value="">Sem dia fixo</option>
-          {WEIGH_IN_DAYS.map((day, index) => (
-            <option key={day} value={index}>
-              {index === 0 || index === 6 ? "Todo" : "Toda"} {day}
-            </option>
-          ))}
-        </Select>
+        <p className="text-sm font-medium text-paper">Dias de pesagem</p>
+        <WeighInDaysPicker value={days} onChange={setDays} describedBy="weekday-hint" />
+        {days.map((day) => (
+          <input key={day} type="hidden" name="weekdays" value={day} />
+        ))}
         <p id="weekday-hint" className="text-xs text-stone">
-          É só um lembrete: você pode registrar o peso em qualquer dia.
+          Escolha quantos dias quiser, ou nenhum. É só um lembrete: você pode registrar o peso em qualquer dia.
         </p>
       </div>
       <FormError state={state} />

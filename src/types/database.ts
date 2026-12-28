@@ -17,6 +17,7 @@ export type Database = {
           weight_goal_kg: number | null;
           weight_goal_date: string | null;
           weekly_goal_days: number | null;
+          weigh_in_weekdays: number[];
           created_at: string;
           updated_at: string;
         };
@@ -29,6 +30,7 @@ export type Database = {
           weight_goal_kg?: number | null;
           weight_goal_date?: string | null;
           weekly_goal_days?: number | null;
+          weigh_in_weekdays?: number[];
           created_at?: string;
           updated_at?: string;
         };
@@ -41,6 +43,7 @@ export type Database = {
           weight_goal_kg?: number | null;
           weight_goal_date?: string | null;
           weekly_goal_days?: number | null;
+          weigh_in_weekdays?: number[];
           created_at?: string;
           updated_at?: string;
         };
@@ -239,6 +242,7 @@ export type Database = {
           user_id: string;
           workout_id: string | null;
           workout_name: string;
+          skipped_exercise_ids: string[];
           status: string;
           started_at: string;
           finished_at: string | null;
@@ -249,6 +253,7 @@ export type Database = {
           user_id?: string;
           workout_id?: string | null;
           workout_name: string;
+          skipped_exercise_ids?: string[];
           status?: string;
           started_at?: string;
           finished_at?: string | null;
@@ -259,6 +264,7 @@ export type Database = {
           user_id?: string;
           workout_id?: string | null;
           workout_name?: string;
+          skipped_exercise_ids?: string[];
           status?: string;
           started_at?: string;
           finished_at?: string | null;

@@ -116,6 +116,20 @@ export { WEEKDAY_LETTERS, WEEKDAY_NAMES };
 /** Dia de pesagem do perfil: 0 = domingo ... 6 = sábado, como no banco. */
 export const WEIGH_IN_DAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
 
+/** Dias de pesagem na ordem da semana, de segunda a domingo (como no banco: 0 = domingo). */
+export const WEIGH_IN_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+const WEIGH_IN_SHORT = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const listFormat = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" });
+
+/** [1, 4] → "segunda e quinta"; [] → null. */
+export function weighInLabel(days: number[]) {
+  if (days.length === 0) return null;
+  if (days.length === 7) return "todos os dias";
+  const ordered = WEIGH_IN_ORDER.filter((day) => days.includes(day));
+  return listFormat.format(ordered.map((day) => WEIGH_IN_SHORT[day]));
+}
+
 const localInputFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: TIME_ZONE,
   year: "numeric",

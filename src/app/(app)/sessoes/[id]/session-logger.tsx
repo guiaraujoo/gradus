@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, CloudOff, Copy, Equal, History, Loader2, Minus, MoreHorizontal, Plus, RotateCw, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, CloudOff, Copy, Equal, History, Loader2, Minus, MoreHorizontal, Plus, RotateCcw, RotateCw, Sparkles } from "lucide-react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,13 +11,16 @@ import type { PreviousPerformance, SessionExercise } from "@/lib/data/sessions";
 import type { LoadSuggestion } from "@/lib/load-suggestion";
 import { ExercisePhoto } from "./exercise-photo";
 import { OfflinePill, SessionDock, useRestTimer } from "./session-dock";
+import { SkipExerciseButton } from "./skip-exercise-button";
 import { cn, formatKg, randomId } from "@/lib/utils";
 import {
   deleteSessionSet,
   discardSession,
   finishSession,
   refreshAfterSetChanges,
+  restoreSessionExercise,
   saveSessionSet,
+  skipSessionExercise,
   type SetResult,
 } from "../actions";
 
@@ -48,6 +51,8 @@ type Props = {
   exercises: SessionExercise[];
   /** Link para adicionar exercícios sem sair do treino (só com treino em andamento). */
   addExerciseHref?: string;
+  /** Exercícios do treino tirados só de hoje. */
+  skipped?: { exerciseId: string; name: string }[];
 };
 
 /**
@@ -58,7 +63,14 @@ type Props = {
  * academia cair, nada se perde: ela é reenviada quando a conexão voltar,
  * inclusive depois de recarregar a página.
  */
-export function SessionLogger({ sessionId, inProgress, startedAt, exercises: initialExercises, addExerciseHref }: Props) {
+export function SessionLogger({
+  sessionId,
+  inProgress,
+  startedAt,
+  exercises: initialExercises,
+  addExerciseHref,
+  skipped = [],
+}: Props) {
   const [exercises, setExercises] = useState<LocalExercise[]>(initialExercises);
   const [status, setStatus] = useState<SyncStatus>("saved");
   const [pendingCount, setPendingCount] = useState(0);
@@ -315,6 +327,40 @@ export function SessionLogger({ sessionId, inProgress, startedAt, exercises: ini
     enqueue(set.id, { kind: "delete" });
   }
 
+  /**
+   * Tira o exercício só de hoje. Descarta do aparelho as séries dele ainda
+   * não enviadas (senão elas voltariam) e espera o envio em andamento acabar.
+   * A página recarrega sem o exercício. Devolve a mensagem de erro, se houver.
+   */
+  async function skipExercise(exercise: LocalExercise) {
+    for (const [id, op] of Object.entries(pending.current)) {
+      if (op.kind === "save" && op.set.exerciseId === exercise.exerciseId) delete pending.current[id];
+    }
+    persist();
+    if (flushing.current) await flushing.current;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return "Sem conexão. Tente de novo quando a internet voltar.";
+    try {
+      const result = await skipSessionExercise(sessionId, exercise.exerciseId);
+      return result.ok ? null : result.error;
+    } catch {
+      return "Sem conexão. Tente de novo quando a internet voltar.";
+    }
+  }
+
+  const [restoring, setRestoring] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  async function restoreExercise(exerciseId: string) {
+    setRestoring(exerciseId);
+    setRestoreError(null);
+    try {
+      const result = await restoreSessionExercise(sessionId, exerciseId);
+      if (!result.ok) setRestoreError(result.error);
+    } catch {
+      setRestoreError("Sem conexão. Tente de novo quando a internet voltar.");
+    }
+    setRestoring(null);
+  }
+
   async function finish() {
     setFinishError(null);
     rest.skip();
@@ -386,11 +432,46 @@ export function SessionLogger({ sessionId, inProgress, startedAt, exercises: ini
                 onDuplicate={(set) => addSet(exercise, set)}
                 onChange={changeSet}
                 onRemove={removeSet}
+                onSkip={inProgress ? () => skipExercise(exercise) : undefined}
               />
             </li>
           ))}
         </ol>
       )}
+
+      {inProgress && skipped.length > 0 ? (
+        <section aria-labelledby="fora-de-hoje" className="flex flex-col gap-2">
+          <h2 id="fora-de-hoje" className="text-sm font-semibold uppercase tracking-wider text-stone">
+            Fora do treino de hoje
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {skipped.map((item) => (
+              <li
+                key={item.exerciseId}
+                className="flex items-center gap-3 rounded-2xl bg-ink-soft/60 px-4 py-2.5 ring-1 ring-ink-line"
+              >
+                <span className="min-w-0 flex-1 truncate text-stone line-through decoration-stone/60">{item.name}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0"
+                  disabled={restoring !== null}
+                  onClick={() => void restoreExercise(item.exerciseId)}
+                >
+                  <RotateCcw className="size-4" aria-hidden />
+                  {restoring === item.exerciseId ? "Voltando…" : "Trazer de volta"}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {restoreError ? (
+            <p role="alert" className="text-sm text-danger">
+              {restoreError}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {inProgress && addExerciseHref ? (
         <Card className="flex items-center gap-3 border border-dashed border-ink-line bg-transparent p-4 ring-0">
@@ -505,6 +586,8 @@ type ExerciseCardProps = {
   onDuplicate: (set: LocalSet) => void;
   onChange: (set: LocalSet) => void;
   onRemove: (set: LocalSet) => void;
+  /** Tira o exercício só de hoje (treino em andamento). Devolve o erro, se houver. */
+  onSkip?: () => Promise<string | null>;
 };
 
 function ExerciseCard({
@@ -523,6 +606,7 @@ function ExerciseCard({
   onDuplicate,
   onChange,
   onRemove,
+  onSkip,
 }: ExerciseCardProps) {
   const done = exercise.sets.filter((set) => set.reps !== null);
   const complete = exercise.targetSets !== null && done.length >= exercise.targetSets;
@@ -601,6 +685,7 @@ function ExerciseCard({
             <span className="sr-only"> séries feitas</span>
           </span>
         ) : null}
+        {onSkip ? <SkipExerciseButton exerciseName={exercise.name} setCount={done.length} onConfirm={onSkip} /> : null}
       </div>
 
       <PreviousSummary

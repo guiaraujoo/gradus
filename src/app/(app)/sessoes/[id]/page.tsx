@@ -89,10 +89,11 @@ async function SessionDetail({
       ) : null}
 
       {/* A chave recria o componente quando a data muda (o "treino anterior" depende
-          dela) ou quando entra um exercício novo no treino. As séries ainda não
+          dela) ou quando um exercício entra no treino ou sai do treino de hoje. As séries ainda não
           enviadas ficam guardadas no aparelho e voltam ao recriar. */}
       <SessionLogger
         key={`${session.startedAt}:${session.exercises.map((item) => item.exerciseId).join(",")}`}
+        skipped={session.skipped}
         sessionId={session.id}
         inProgress={inProgress}
         startedAt={session.startedAt}

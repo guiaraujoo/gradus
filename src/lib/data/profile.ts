@@ -8,7 +8,8 @@ export type Profile = {
   email: string;
   role: "user" | "admin";
   createdAt: string;
-  weighInWeekday: number | null;
+  /** Dias de pesagem: 0 = domingo ... 6 = sábado (vazio = sem dia fixo). */
+  weighInWeekdays: number[];
   /** Meta de dias de treino por semana (null = sem meta). */
   weeklyGoalDays: number | null;
 };
@@ -19,7 +20,7 @@ export async function getProfile(): Promise<Profile> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("name, role, created_at, weigh_in_weekday, weekly_goal_days")
+    .select("name, role, created_at, weigh_in_weekdays, weekly_goal_days")
     .eq("id", user.id)
     .single();
   if (error) throw new Error(`Erro ao carregar perfil: ${error.message}`);
@@ -28,7 +29,7 @@ export async function getProfile(): Promise<Profile> {
     name: data.name ?? "",
     role: data.role === "admin" ? "admin" : "user",
     createdAt: data.created_at,
-    weighInWeekday: data.weigh_in_weekday,
+    weighInWeekdays: data.weigh_in_weekdays ?? [],
     weeklyGoalDays: data.weekly_goal_days,
   };
 }

@@ -51,6 +51,8 @@ export type SessionDetail = {
   finishedAt: string | null;
   notes: string | null;
   exercises: SessionExercise[];
+  /** Exercícios do treino tirados só desta sessão (voltam na próxima). */
+  skipped: { exerciseId: string; name: string }[];
 };
 
 type ExerciseInfo = {
@@ -67,7 +69,7 @@ export async function getSession(id: string): Promise<SessionDetail | null> {
   const { data, error } = await supabase
     .from("workout_sessions")
     .select(
-      `id, workout_id, workout_name, status, started_at, finished_at, notes,
+      `id, workout_id, workout_name, status, started_at, finished_at, notes, skipped_exercise_ids,
        workout:workouts(workout_exercises(exercise_id, position, target_sets, target_reps,
          exercise:exercises(name, image_path, machine:machines(image_path), muscle_group:muscle_groups(name)))),
        session_sets(id, exercise_id, set_number, reps, weight_kg, notes, reps_in_reserve,
@@ -83,7 +85,13 @@ export async function getSession(id: string): Promise<SessionDetail | null> {
   // Exercícios do treino, na ordem planejada
   const exercises = new Map<string, SessionExercise>();
   const planned = [...(data.workout?.workout_exercises ?? [])].sort((a, b) => a.position - b.position);
+  const skippedIds = new Set(data.skipped_exercise_ids ?? []);
+  const skipped: SessionDetail["skipped"] = [];
   for (const item of planned) {
+    if (skippedIds.has(item.exercise_id)) {
+      skipped.push({ exerciseId: item.exercise_id, name: item.exercise?.name ?? "Exercício" });
+      continue;
+    }
     exercises.set(item.exercise_id, {
       ...describe(item.exercise_id, item.exercise),
       inWorkout: true,
@@ -145,6 +153,7 @@ export async function getSession(id: string): Promise<SessionDetail | null> {
     finishedAt: data.finished_at,
     notes: data.notes,
     exercises: list,
+    skipped,
   };
 }
 
